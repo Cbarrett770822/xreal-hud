@@ -143,7 +143,7 @@ final class Eye {
         Bitmap b = grab.get(3, TimeUnit.SECONDS);
         if (b == null) return null;
         ByteArrayOutputStream out = new ByteArrayOutputStream(400000);
-        b.compress(Bitmap.CompressFormat.JPEG, 85, out);
+        b.compress(Bitmap.CompressFormat.JPEG, 93, out);
         p.jpeg = out.toByteArray();
         p.length = p.jpeg.length;
         return p;

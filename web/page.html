@@ -31,8 +31,8 @@ a{color:var(--mint)}#err{color:#ffc6a8}#err:empty{display:none}
 #menu>div{display:grid;gap:.8rem;align-content:start}
 #menu label{display:grid;gap:.25rem;color:#cff5e6}#menu select{width:100%}
 #look{width:100%;max-height:52vh;object-fit:contain;border:1px solid var(--mint);border-radius:4px}
-#feed{position:fixed;right:4vw;top:6vh;width:30vw;text-align:right;color:var(--mint);font-size:calc(var(--u)*.7)}
-#live{display:block;margin-left:auto;max-width:100%;max-height:48vh;border:2px solid var(--mint);border-radius:4px}#feedname{white-space:pre-line;overflow-wrap:anywhere;margin-top:.3em}
+#feed{position:fixed;right:4vw;top:6vh;max-width:46vw;text-align:right;color:var(--mint);font-size:calc(var(--u)*.7)}
+#live{display:block;margin-left:auto;border-radius:6px}#feedname{white-space:pre-line;overflow-wrap:anywhere;margin-top:.3em}
 #found{font-weight:500;font-size:1.1em}#found:empty{display:none}
 #info{font-size:.85em;color:#cff5e6;white-space:pre-line}
 @media(max-width:560px){#menu{grid-template-columns:minmax(0,1fr)}#hud{width:88vw}}
@@ -51,13 +51,14 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <dl><dt>Tap</dt><dd>Read the text in front of you</dd><dt>Menu</dt><dd>Auto read, camera, picture angle, text size</dd></dl>
 <p>Black areas look see-through in the glasses. To open this like an app with no browser bars, use Chrome's menu and choose Add to Home screen.</p>
 <p>On an XREAL Beam Pro, the glasses camera needs the Android app: <a href="glasses-hud.apk">download it here</a>.</p>
-<p>Version 6</p>
+<p>Version 7</p>
 </section>
 <section id="menu" hidden aria-label="Menu">
 <div>
-<div class="row"><button class="main" id="close">Done</button><button id="auto" aria-pressed="false">Auto read</button><button id="clear">Clear text</button><button id="feedbtn" aria-pressed="true">Show feed</button><button id="hide">Hide display</button></div>
+<div class="row"><button class="main" id="close">Done</button><button id="auto" aria-pressed="false">Auto read</button><button id="clear">Clear text</button><button id="feedbtn" aria-pressed="true">Show feed</button><button id="better" aria-pressed="true">Clean up picture</button><button id="hide">Hide display</button></div>
 <div class="row"><button id="smaller" aria-label="Smaller text">Text -</button><button id="bigger" aria-label="Bigger text">Text +</button><button id="full">Full screen</button><button id="power">Camera off</button></div>
 <label>Camera<select id="pick"><option value="">Rear camera, or glasses if switched on</option></select></label>
+<label>Feed size<select id="fsize"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
 <label>Picture angle<select id="rot"><option value="auto">Automatic</option><option value="0">As it is</option><option value="90">Turn 90 right</option><option value="180">Upside down</option><option value="270">Turn 90 left</option></select></label>
 </div>
 <div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><button id="find">Check for Xreal Eye</button><div id="found" aria-live="assertive"></div><div id="info"></div></div>
@@ -66,7 +67,7 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <script>
 const WASM="__WASM__",OCR=new URL("ocr/",location.href).href;
 const $=id=>document.getElementById(id),v=$("v");
-const set=Object.assign({size:1,rot:"auto",auto:false,cam:"",feed:true,modes:{}},(()=>{try{return JSON.parse(localStorage.hud||"{}")}catch{return{}}})());
+const set=Object.assign({size:1,rot:"auto",auto:false,cam:"",feed:true,feedSize:"medium",better:true,modes:{}},(()=>{try{return JSON.parse(localStorage.hud||"{}")}catch{return{}}})());
 const save=()=>{try{localStorage.hud=JSON.stringify(set)}catch{}};
 let B,stream=null,want=false,busy=false,run=0,reader=null,live=false,menu=false,angle=0,sure=false,last="No reading yet",opening=false;
 const enc=new TextEncoder,dec=new TextDecoder;
@@ -78,7 +79,7 @@ function enhance(img){const n=img.data.length;return withMem(n,p=>{mem(p,n).set(
 function tick(){const now=new Date,[t,d]=clock(Math.floor(now/1000)-now.getTimezoneOffset()*60).split("\n");$("time").textContent=t;$("date").textContent=d;setTimeout(tick,1000-now.getMilliseconds())}
 function fit(){const r=document.documentElement.style;let f=1;r.setProperty("--s",set.size);r.setProperty("--f",f);while(f>.5&&$("hud").getBoundingClientRect().bottom>innerHeight*.97)r.setProperty("--f",f=+(f-.05).toFixed(2))}
 function show(t){$("read").hidden=!t;$("text").textContent=t;fit()}
-function camLabel(){$("cam").textContent=(stream||opening?"\u25CF Camera on":"Camera off")+(stream&&set.auto?", auto":"");$("power").textContent=stream?"Camera off":"Camera on";$("auto").setAttribute("aria-pressed",set.auto);$("feedbtn").setAttribute("aria-pressed",set.feed)}
+function camLabel(){$("cam").textContent=(stream||opening?"\u25CF Camera on":"Camera off")+(stream&&set.auto?", auto":"");$("power").textContent=stream?"Camera off":"Camera on";$("auto").setAttribute("aria-pressed",set.auto);$("feedbtn").setAttribute("aria-pressed",set.feed);$("better").setAttribute("aria-pressed",set.better)}
 function camOff(){run++;busy=false;stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});stream=null;v.srcObject=null;camLabel()}
 const MODES=[[1920,1080],[1920,1080,60],[1280,720],[1600,1200],[640,480],null];
 const modeName=m=>m?m[0]+" x "+m[1]+(m[2]?" at "+m[2]:""):"camera default";
@@ -177,14 +178,53 @@ async function findEye(){
    say(stopped?"Check stopped.":dim?"One camera was too dark to test. Try again in better light.":dead?"Not found, and "+dead+" camera"+(dead>1?"s":"")+" sent no picture. See the list below.":"Not found. The Beam is not giving Chrome the glasses camera. Turn on Capture with Glasses in My Glasses, then check again.")}
  }catch(e){set.cam=before;say(why(e))}finally{checking=false;$("find").textContent="Check for Xreal Eye"}}
 let looker;
+// Feed picture: blends still areas over time to remove grain, then resamples, sharpens and stretches contrast on the GPU.
+const FEED={small:[26,46],medium:[40,66],large:[46,88]};
+let gpu,levels=[0,1],levelAt=0,seen=-1,shown=0,count=0,rate=0,rateAt=0;
+function makeGpu(L){
+ const g=L.getContext("webgl2",{alpha:false,antialias:false});if(!g)return null;
+ const vs="#version 300 es\nin vec2 p;uniform float up;out vec2 uv;void main(){uv=vec2(p.x*.5+.5,p.y*up*.5+.5);gl_Position=vec4(p,0,1);}";
+ const blend="#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D now,old;uniform float fresh;out vec4 o;void main(){vec3 a=texture(now,uv).rgb,b=texture(old,uv).rgb;vec2 t=1./vec2(textureSize(now,0));vec3 n=(a+texture(now,uv+vec2(t.x,0)).rgb+texture(now,uv-vec2(t.x,0)).rgb+texture(now,uv+vec2(0,t.y)).rgb+texture(now,uv-vec2(0,t.y)).rgb)*.2;float d=dot(abs(n-b),vec3(.333));o=vec4(mix(b,a,max(fresh,mix(.25,1.,smoothstep(.035,.11,d)))),1);}";
+ const draw=`#version 300 es
+precision highp float;in vec2 uv;uniform sampler2D pic;uniform vec2 turn,level;uniform float side,sharp;uniform vec2 size;out vec4 o;
+vec3 cubic(vec2 u){vec2 s=vec2(textureSize(pic,0)),q=u*s,c=floor(q-.5)+.5,f=q-c;vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=(c+w2/w)/s,a=(c-1.)/s,b=(c+2.)/s;
+vec3 r=textureLod(pic,vec2(m.x,a.y),0.).rgb*w.x*w0.y+textureLod(pic,vec2(a.x,m.y),0.).rgb*w0.x*w.y+textureLod(pic,m,0.).rgb*w.x*w.y+textureLod(pic,vec2(b.x,m.y),0.).rgb*w3.x*w.y+textureLod(pic,vec2(m.x,b.y),0.).rgb*w.x*w3.y;
+return r/(w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y);}
+vec3 at(vec2 u,float soft){vec2 d=u-.5;vec2 q=vec2(d.x*turn.x+d.y*turn.y,-d.x*turn.y+d.y*turn.x)+.5;vec2 s=vec2(textureSize(pic,0));float k=(side>.5?s.y:s.x)/size.x;float l=max(0.,log2(k)-.4)+soft;return k<1.&&soft==0.?cubic(q):textureLod(pic,q,l).rgb;}
+void main(){vec2 t=1./size;vec3 c=at(uv,0.),n=at(uv-vec2(0,t.y),0.),e=at(uv+vec2(t.x,0),0.),w=at(uv-vec2(t.x,0),0.),z=at(uv+vec2(0,t.y),0.);
+if(sharp>0.){
+vec3 mid=at(uv,2.),sum=mid,lo2=mid,hi2=mid;float ws=1.;
+for(int i=0;i<12;i++){float an=float(i)*2.0944+float(i/3)*.5236,ra=1.5+float(i/3)*1.3;vec3 q=at(uv+vec2(cos(an),sin(an))*ra*t,1.2);vec3 dq=q-mid;float wq=exp(-dot(dq,dq)*180.);sum+=q*wq;ws+=wq;lo2=min(lo2,q);hi2=max(hi2,q);}
+vec3 flat_=sum/ws;float real=smoothstep(.09,.22,dot(hi2-lo2,vec3(.333)));
+vec3 lo=min(c,min(min(n,z),min(e,w))),hi=max(c,max(max(n,z),max(e,w)));vec3 room=min(lo,1.-hi);float edge=dot(hi-lo,vec3(.333));float k=sharp*smoothstep(.02,.09,edge);vec3 y=c+(c-(n+e+w+z)*.25)*k*(.6+sqrt(clamp(room/max(hi,.001),0.,1.)));vec3 pad=(hi-lo)*.2;c=mix(flat_,clamp(y,lo-pad,hi+pad),real);
+c=clamp((c-level.x)/(level.y-level.x),0.,1.);c=pow(c,vec3(.92));float l=dot(c,vec3(.3,.59,.11));c=clamp(mix(vec3(l),c,1.12),0.,1.);}
+o=vec4(c,1);}`;
+ const prog=fs=>{const P=g.createProgram();for(const[k,t]of[[g.VERTEX_SHADER,vs],[g.FRAGMENT_SHADER,fs]]){const h=g.createShader(k);g.shaderSource(h,t);g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(h));g.attachShader(P,h)}
+  g.bindAttribLocation(P,0,"p");g.linkProgram(P);if(!g.getProgramParameter(P,g.LINK_STATUS))throw Error(g.getProgramInfoLog(P));const u={};for(let i=0;i<g.getProgramParameter(P,g.ACTIVE_UNIFORMS);i++){const n=g.getActiveUniform(P,i).name;u[n]=g.getUniformLocation(P,n)}return{P,u}};
+ const A=prog(blend),D=prog(draw);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
+ const tex=mip=>{const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,mip?g.LINEAR_MIPMAP_LINEAR:g.LINEAR);return t};
+ const src=tex(false),hist=[0,1].map(()=>({t:tex(true),f:g.createFramebuffer()}));let W=0,H=0,k=0,fresh=1;
+ const use=(unit,t)=>{g.activeTexture(g.TEXTURE0+unit);g.bindTexture(g.TEXTURE_2D,t)};
+ return{reset(){fresh=1},draw(rot,better){
+  const w=v.videoWidth,h=v.videoHeight;
+  if(w!==W||h!==H){W=w;H=h;fresh=1;for(const x of hist){use(0,x.t);g.texImage2D(g.TEXTURE_2D,0,g.RGBA8,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null);g.bindFramebuffer(g.FRAMEBUFFER,x.f);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,x.t,0)}}
+  use(0,src);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,v);
+  const old=hist[k],to=hist[k^=1];g.useProgram(A.P);g.bindFramebuffer(g.FRAMEBUFFER,to.f);g.viewport(0,0,w,h);use(1,old.t);g.uniform1i(A.u.now,0);g.uniform1i(A.u.old,1);g.uniform1f(A.u.up,1);g.uniform1f(A.u.fresh,better?fresh:1);g.drawArrays(g.TRIANGLES,0,3);fresh=0;
+  g.bindFramebuffer(g.FRAMEBUFFER,null);use(1,null);use(0,to.t);g.generateMipmap(g.TEXTURE_2D);g.useProgram(D.P);g.viewport(0,0,L.width,L.height);const a=rot*Math.PI/180;
+  g.uniform1i(D.u.pic,0);g.uniform1f(D.u.up,-1);g.uniform2f(D.u.turn,Math.round(Math.cos(a)),Math.round(Math.sin(a)));g.uniform1f(D.u.side,rot%180?1:0);g.uniform2f(D.u.size,L.width,L.height);g.uniform1f(D.u.sharp,better?.9:0);g.uniform2f(D.u.level,levels[0],levels[1]);g.drawArrays(g.TRIANGLES,0,3)}}}
+function relevel(){const t=[...thumb()].sort((a,b)=>a-b),lo=Math.min(t[15]/255,.16),hi=Math.max(t[752]/255,.62);levels=[levels[0]+(lo-levels[0])*.3,levels[1]+(hi-levels[1])*.3]}
 function feed(){const ok=stream&&v.videoWidth,on=live&&!menu&&set.feed&&(ok||note)&&!$("hud").classList.contains("off");$("feed").classList.toggle("off",!on);
- if(!on||document.hidden)return;$("live").hidden=!ok;
- if(ok){const[c]=grab(set.rot==="auto"?angle:+set.rot,640),L=$("live");if(L.width!==c.width||L.height!==c.height){L.width=c.width;L.height=c.height}L.getContext("2d").drawImage(c,0,0)}
- const t=[note,ok?camName()+", "+v.videoWidth+" x "+v.videoHeight:""].filter(Boolean).join("\n");if($("feedname").textContent!==t)$("feedname").textContent=t}
-setInterval(feed,80);
+ if(!on||document.hidden)return;$("live").hidden=!ok;if($("feedname").textContent!==note)$("feedname").textContent=note;
+ const now=performance.now();if(!ok||v.currentTime===seen||(busy&&now-shown<1000))return;seen=v.currentTime;shown=now;count++;if(now-rateAt>2000){rate=count*1000/(now-rateAt);count=0;rateAt=now}
+ const rot=set.rot==="auto"?angle:+set.rot,side=rot%180!==0,vw=side?v.videoHeight:v.videoWidth,vh=side?v.videoWidth:v.videoHeight,[a,b]=FEED[set.feedSize]||FEED.medium,k=Math.min(innerWidth*a/100/vw,innerHeight*b/100/vh),dpr=Math.min(devicePixelRatio||1,3),L=$("live"),w=Math.round(vw*k*dpr),h=Math.round(vh*k*dpr);
+ if(L.width!==w||L.height!==h){L.width=w;L.height=h;L.style.width=vw*k+"px"}
+ if(gpu===undefined){try{gpu=makeGpu(L)}catch(e){gpu=null;log.push("Clean-up unavailable: "+e.message)}if(gpu){L.addEventListener("webglcontextlost",e=>{e.preventDefault();gpu={draw(){}}});L.addEventListener("webglcontextrestored",()=>{gpu=makeGpu(L)})}}
+ if(set.better&&now-levelAt>400){levelAt=now;relevel()}
+ if(gpu)gpu.draw(rot,set.better);else{const x=L.getContext("2d");if(x){const[c]=grab(rot,Math.max(w,h));x.imageSmoothingQuality="high";x.filter=set.better?"contrast(1.15) saturate(1.1)":"none";x.drawImage(c,0,0,w,h)}}}
+setInterval(feed,33);
 function openMenu(on){menu=on;if(!on){checking=false;$("found").textContent=""}$("menu").hidden=!on;document.body.classList.toggle("menu",on);clearInterval(looker);
- if(on){done=null;looker=setInterval(preview,200);preview();$("rot").value=set.rot;$("close").focus()}else{fit();$("open").blur()}}
-function preview(){const L=$("look"),x=L.getContext("2d");$("info").textContent=(stream&&v.videoWidth?"Using: "+camName()+"\nText should look upright here.\nPicture "+v.videoWidth+" x "+v.videoHeight:opening?note:"Camera is off")+"\n"+last+(log.length?"\nTried:\n"+log.join("\n"):"");
+ if(on){done=null;looker=setInterval(preview,200);preview();$("rot").value=set.rot;$("fsize").value=set.feedSize;$("close").focus()}else{fit();$("open").blur()}}
+function preview(){const L=$("look"),x=L.getContext("2d");$("info").textContent=(stream&&v.videoWidth?"Using: "+camName()+"\nText should look upright here.\nPicture "+v.videoWidth+" x "+v.videoHeight+", "+rate.toFixed(0)+" a second":opening?note:"Camera is off")+"\n"+last+(log.length?"\nTried:\n"+log.join("\n"):"");
  if(!stream||!v.videoWidth){x.clearRect(0,0,L.width,L.height);return}
  const[c]=grab(set.rot==="auto"?angle:+set.rot,480);L.width=c.width;L.height=c.height;x.drawImage(c,0,0)}
 let lock=null;async function wake(){try{lock=await navigator.wakeLock?.request("screen")}catch{}}
@@ -203,7 +243,7 @@ const toggleAuto=()=>{set.auto=!set.auto;done=prev=null;save();camLabel()};
 $("go").onclick=()=>begin(true);$("nocam").onclick=()=>begin(false);
 $("open").onclick=()=>openMenu(true);$("close").onclick=()=>openMenu(false);
 $("auto").onclick=toggleAuto;$("clear").onclick=clearText;$("hide").onclick=()=>{openMenu(false);hideHud()};
-$("smaller").onclick=()=>resize(-.1);$("bigger").onclick=()=>resize(.1);$("full").onclick=full;$("find").onclick=findEye;$("feedbtn").onclick=()=>{set.feed=!set.feed;save();camLabel()};$("power").onclick=power;
+$("smaller").onclick=()=>resize(-.1);$("bigger").onclick=()=>resize(.1);$("full").onclick=full;$("find").onclick=findEye;$("better").onclick=()=>{set.better=!set.better;save();camLabel()};$("fsize").onchange=e=>{set.feedSize=e.target.value;save()};$("feedbtn").onclick=()=>{set.feed=!set.feed;save();camLabel()};$("power").onclick=power;
 $("rot").onchange=e=>{set.rot=e.target.value;sure=false;save()};
 $("pick").onchange=e=>{again=0;set.cam=e.target.value;save();show("");camOn().catch(e=>show(why(e)))};
 addEventListener("click",e=>{if(!live||menu||e.target.closest("button,select"))return;if($("hud").classList.contains("off"))showHud();else read()});

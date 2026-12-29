@@ -39,7 +39,7 @@
           x.drawImage(b, -b.width / 2, -b.height / 2);
           b.close();
           track.requestFrame();
-          await nap(30);
+          await nap(5);
         } catch { await nap(200); }
       }
     })();
