@@ -31,6 +31,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:.15rem 1.2rem}dt{color:var(--
 #menu>div{display:grid;gap:.8rem;align-content:start}
 #menu label{display:grid;gap:.25rem;color:#cff5e6}#menu select{width:100%}
 #look{width:100%;max-height:52vh;object-fit:contain;border:1px solid var(--mint);border-radius:4px}
+#found{font-weight:500;font-size:1.1em}#found:empty{display:none}
 #info{font-size:.85em;color:#cff5e6;white-space:pre-line}
 @media(max-width:560px){#menu{grid-template-columns:minmax(0,1fr)}#hud{width:88vw}}
 video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
@@ -54,7 +55,7 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <label>Camera<select id="pick"><option value="">Rear camera, or glasses if switched on</option></select></label>
 <label>Picture angle<select id="rot"><option value="auto">Automatic</option><option value="0">As it is</option><option value="90">Turn 90 right</option><option value="180">Upside down</option><option value="270">Turn 90 left</option></select></label>
 </div>
-<div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><div id="info"></div></div>
+<div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><button id="find">Check for Xreal Eye</button><div id="found" aria-live="assertive"></div><div id="info"></div></div>
 </section>
 <video id="v" muted playsinline></video>
 <script>
@@ -124,10 +125,31 @@ function thumb(){const c=document.createElement("canvas");c.width=32;c.height=24
 const diff=(a,b)=>{let s=0;for(let i=0;i<768;i++)s+=Math.abs(a[i]-b[i]);return s/768};
 setInterval(async()=>{if(!live||menu||!set.auto||busy||!stream||!v.videoWidth||document.hidden)return;
  const now=thumb(),still=prev&&diff(now,prev)<6;prev=now;if(still&&(!done||diff(now,done)>9)){done=now;await read(true)}},900);
+const bright=()=>{const t=thumb();let s=0;for(const x of t)s+=x;return s/768},nap=ms=>new Promise(r=>setTimeout(r,ms));
+const camName=()=>{const t=stream?.getVideoTracks()[0];if(!t)return"none";const f=t.getSettings?.().facingMode;return(t.label||"no name")+(f?" ("+f+")":"")};
+let checking=false;
+async function findEye(){
+ if(checking){checking=false;return}
+ checking=true;$("find").textContent="Stop checking";const say=t=>$("found").textContent=t,before=set.cam;let dim=false,hit=false;
+ try{
+  await camOn();const used=stream?.getVideoTracks()[0].getSettings().deviceId;
+  const ids=[set.cam,...[...$("pick").options].map(o=>o.value).filter(x=>x&&x!==used&&x!==set.cam)];
+  for(let i=0;i<ids.length&&checking;i++){
+   if(i){set.cam=ids[i];try{await camOn()}catch{continue}if(set.cam!==ids[i])continue}
+   const n=ids.length>1?"Camera "+(i+1)+" of "+ids.length+". ":"";let top=0;
+   say(n+"Leave the glasses camera uncovered...");
+   for(let t=0;t<12&&checking;t++){await nap(250);if(v.videoWidth)top=Math.max(top,bright())}
+   if(top<30){dim=true;continue}
+   for(let t=28;t>0&&checking;t--){say(n+"Now cover the camera on your glasses with a finger. "+Math.ceil(t/4));await nap(250);if(v.videoWidth&&bright()<top*.4){hit=true;break}}
+   if(hit)break}
+  if(hit){save();say("Found it. The app is using the camera on your glasses.");last="Glasses camera confirmed"}
+  else{const stopped=!checking;if(set.cam!==before){set.cam=before;await camOn()}
+   say(stopped?"Check stopped.":dim?"One camera was too dark to test. Try again in better light.":"Not found. The Beam is not giving Chrome the glasses camera. Turn on Capture with Glasses in My Glasses, then check again.")}
+ }catch(e){set.cam=before;say(why(e))}finally{checking=false;$("find").textContent="Check for Xreal Eye"}}
 let looker;
-function openMenu(on){menu=on;$("menu").hidden=!on;document.body.classList.toggle("menu",on);clearInterval(looker);
+function openMenu(on){menu=on;if(!on){checking=false;$("found").textContent=""}$("menu").hidden=!on;document.body.classList.toggle("menu",on);clearInterval(looker);
  if(on){done=null;looker=setInterval(preview,200);preview();$("rot").value=set.rot;$("close").focus()}else{fit();$("open").blur()}}
-function preview(){const L=$("look"),x=L.getContext("2d");$("info").textContent=(stream&&v.videoWidth?"Text should look upright here.\nPicture "+v.videoWidth+" x "+v.videoHeight:"Camera is off")+"\n"+last;
+function preview(){const L=$("look"),x=L.getContext("2d");$("info").textContent=(stream&&v.videoWidth?"Using: "+camName()+"\nText should look upright here.\nPicture "+v.videoWidth+" x "+v.videoHeight:"Camera is off")+"\n"+last;
  if(!stream||!v.videoWidth){x.clearRect(0,0,L.width,L.height);return}
  const[c]=grab(set.rot==="auto"?angle:+set.rot,480);L.width=c.width;L.height=c.height;x.drawImage(c,0,0)}
 let lock=null;async function wake(){try{lock=await navigator.wakeLock?.request("screen")}catch{}}
@@ -144,7 +166,7 @@ const toggleAuto=()=>{set.auto=!set.auto;done=prev=null;save();camLabel()};
 $("go").onclick=()=>begin(true);$("nocam").onclick=()=>begin(false);
 $("open").onclick=()=>openMenu(true);$("close").onclick=()=>openMenu(false);
 $("auto").onclick=toggleAuto;$("clear").onclick=clearText;$("hide").onclick=()=>{openMenu(false);hideHud()};
-$("smaller").onclick=()=>resize(-.1);$("bigger").onclick=()=>resize(.1);$("full").onclick=full;$("power").onclick=power;
+$("smaller").onclick=()=>resize(-.1);$("bigger").onclick=()=>resize(.1);$("full").onclick=full;$("find").onclick=findEye;$("power").onclick=power;
 $("rot").onchange=e=>{set.rot=e.target.value;sure=false;save()};
 $("pick").onchange=e=>{set.cam=e.target.value;save();camOn().catch(e=>last=why(e))};
 addEventListener("click",e=>{if(!live||menu||e.target.closest("button,select"))return;if($("hud").classList.contains("off"))showHud();else read()});
