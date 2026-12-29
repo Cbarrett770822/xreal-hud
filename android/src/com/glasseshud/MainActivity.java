@@ -1,0 +1,133 @@
+package com.glasseshud;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.SurfaceTexture;
+import android.hardware.camera2.CameraManager;
+import android.os.*;
+import android.view.*;
+import android.webkit.*;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import java.io.*;
+import java.math.BigInteger;
+import java.security.SecureRandom;
+
+public final class MainActivity extends Activity {
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private WebView web;
+    private TextureView view;
+    private Eye eye;
+    private PageServer server;
+    private CameraManager cameras;
+    private CameraManager.AvailabilityCallback watch;
+    private Runnable waiting;
+    private boolean paused;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        setContentView(root);
+        cameras = (CameraManager) getSystemService(CAMERA_SERVICE);
+        // The camera draws here. The page covers it, so it is never seen directly.
+        view = new TextureView(this);
+        root.addView(view, new FrameLayout.LayoutParams(-1, -1));
+        eye = new Eye(cameras, view, main, new Runnable() { public void run() { js("window.hudCameraLost&&hudCameraLost()"); } });
+        view.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override public void onSurfaceTextureAvailable(SurfaceTexture t, int w, int h) { }
+            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture t, int w, int h) { }
+            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t) { eye.close(); return true; }
+            @Override public void onSurfaceTextureUpdated(SurfaceTexture t) { eye.newFrame(); }
+        });
+        try {
+            server = new PageServer(new PageServer.Source() {
+                public InputStream file(String name) throws IOException {
+                    try { return getAssets().open("web/" + name); } catch (IOException e) { return getAssets().open("web/" + name + ".bin"); }
+                }
+                public PageServer.Picture picture() throws Exception { return eye.picture(); }
+            }, 38417, new BigInteger(130, new SecureRandom()).toString(32));
+            web = new WebView(this);
+        } catch (Exception e) {
+            TextView t = new TextView(this);
+            t.setTextColor(Color.WHITE); t.setTextSize(20); t.setPadding(40, 40, 40, 40);
+            t.setText("Could not start: " + e.getMessage());
+            root.addView(t);
+            return;
+        }
+        web.setBackgroundColor(Color.BLACK);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setTextZoom(100);
+        final String home = server.url();
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return !url.startsWith(home); }
+        });
+        web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Bridge(), "HUDNative");
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        web.loadUrl(home);
+        watch = new CameraManager.AvailabilityCallback() {
+            @Override public void onCameraAvailable(String id) { js("window.hudCamerasChanged&&hudCamerasChanged()"); }
+        };
+        cameras.registerAvailabilityCallback(watch, main);
+    }
+
+    final class Bridge {
+        @JavascriptInterface public String cameras() { return Eye.list(cameras); }
+        @JavascriptInterface public void close() { main.post(new Runnable() { public void run() { eye.close(); } }); }
+        @JavascriptInterface public void open(final int request, final String id, final int w, final int h, final int fps) {
+            main.post(new Runnable() { public void run() {
+                final Runnable go = new Runnable() { public void run() {
+                    if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { answer(request, "NotAllowedError"); return; }
+                    int r = getWindowManager().getDefaultDisplay().getRotation();
+                    int turn = r == Surface.ROTATION_90 ? 270 : r == Surface.ROTATION_270 ? 90 : r == Surface.ROTATION_180 ? 180 : 0;
+                    eye.open(id, w, h, fps, turn, new Eye.Opened() { public void done(String error) { answer(request, error); } });
+                } };
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) go.run();
+                else { waiting = go; requestPermissions(new String[] { Manifest.permission.CAMERA }, 1); }
+            } });
+        }
+    }
+
+    private void answer(int request, String error) { js("hudCameraOpened(" + request + "," + (error == null ? "null" : "'" + error + "'") + ")"); }
+
+    private void js(String code) { if (web != null) web.evaluateJavascript(code, null); }
+
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        Runnable go = waiting;
+        waiting = null;
+        if (go != null) go.run();
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    @Override public void onBackPressed() { js("typeof live!=='undefined'&&live&&openMenu(!menu)"); }
+
+    // onStop, not onPause: the permission question pauses the app but must not close the camera.
+    @Override protected void onStop() { super.onStop(); paused = true; eye.close(); if (web != null) web.onPause(); }
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (paused && web != null) { web.onResume(); js("window.hudCameraLost&&hudCameraLost();window.hudCamerasChanged&&hudCamerasChanged()"); }
+        paused = false;
+    }
+
+    @Override protected void onDestroy() {
+        if (watch != null) cameras.unregisterAvailabilityCallback(watch);
+        eye.close();
+        if (server != null) server.stop();
+        if (web != null) { web.destroy(); web = null; }
+        super.onDestroy();
+    }
+}

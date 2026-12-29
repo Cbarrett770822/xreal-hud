@@ -12,11 +12,13 @@ Needs Blood 0.0.26, Clang 16+, `wasm-ld` and Python 3.
 
 This runs the tests and writes `site/index.html`, the folder to publish.
 
-## Using the XREAL Eye on a Beam Pro
+## Android app for the XREAL Eye
 
-Web pages see the Beam Pro's rear camera unless the Eye is set as the main camera. In the My Glasses app, turn on Default Air Casting, plug in the glasses, then turn on Capture with Glasses (Beta). If the picture is sideways, set Picture angle in the app's menu.
+On the Beam Pro, Chrome opens the rear camera slot but gets no picture while the XREAL Eye is using it. The app in `android/` shows the same display and opens the camera directly. Build it with `android/build.sh`; the installer is published as `site/glasses-hud.apk`.
+
+In My Glasses, Default Air Casting and Capture with Glasses (Beta) must be on.
 
 ## Limits
 
-- Tested in Chromium with simulated cameras. The XREAL Eye has not been confirmed in a browser yet.
+- The Android app is tested on a desktop with a stand-in camera, not yet confirmed on a Beam Pro.
 - Reads printed English only.

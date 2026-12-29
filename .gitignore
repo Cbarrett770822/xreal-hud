@@ -1,3 +1,6 @@
 web/hud.wasm
 web/glasses-hud.html
 .blood/
+android/build/
+*.jks
+*.keystore
