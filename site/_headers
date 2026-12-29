@@ -2,3 +2,7 @@
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
+/sw.js
+  Cache-Control: no-cache
+/ocr/*
+  Cache-Control: public, max-age=604800

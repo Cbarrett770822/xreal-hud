@@ -2,7 +2,7 @@ namespace hud
 
 const DAY: u64 = 86400
 const MAX_LINES: u64 = 5
-const MAX_CHARS: u64 = 30
+const MAX_CHARS: u64 = 60
 /// Edge energy below this means the frame is too blurry to read.
 const SHARP_MIN: u64 = 12
 

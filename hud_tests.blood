@@ -12,7 +12,9 @@ test "tidy drops noise, trims and limits lines" {
     assert tidy("  CAFE  \n|~ .\n\nOpen till 23:00\n") == "CAFE\nOpen till 23:00"
     assert tidy("") == ""
     assert tidy("aa\nbb\ncc\ndd\nee\nff") == "aa\nbb\ncc\ndd\nee"
-    assert tidy("abcdefghijklmnopqrstuvwxyz0123456789") == "abcdefghijklmnopqrstuvwxyz0..."
+    let ten = "abcdefghij"
+    assert tidy("${ten}${ten}${ten}${ten}${ten}${ten}") == "${ten}${ten}${ten}${ten}${ten}${ten}"
+    assert tidy("${ten}${ten}${ten}${ten}${ten}${ten}k") == "${ten}${ten}${ten}${ten}${ten}abcdefg..."
 }
 
 priv fn frame(w: u64, h: u64, shade: fn(u64) -> u64) -> Vec<u8> {
