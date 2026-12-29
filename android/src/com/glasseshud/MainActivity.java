@@ -24,6 +24,7 @@ public final class MainActivity extends Activity {
     private CameraManager cameras;
     private CameraManager.AvailabilityCallback watch;
     private Runnable waiting;
+    private Voice voice;
     private boolean paused;
 
     @Override protected void onCreate(Bundle state) {
@@ -42,6 +43,11 @@ public final class MainActivity extends Activity {
             @Override public void onSurfaceTextureSizeChanged(SurfaceTexture t, int w, int h) { }
             @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t) { eye.close(); return true; }
             @Override public void onSurfaceTextureUpdated(SurfaceTexture t) { eye.newFrame(); }
+        });
+        voice = new Voice(this, main, new Voice.Page() {
+            public void heard(String list) { js("hudHeard(" + list + ")"); }
+            public void listening(boolean on, boolean local) { js("hudListening(" + on + "," + local + ")"); }
+            public void stopped(String why) { js("hudVoiceStopped(" + org.json.JSONObject.quote(why) + ")"); }
         });
         try {
             server = new PageServer(new PageServer.Source() {
@@ -82,6 +88,13 @@ public final class MainActivity extends Activity {
 
     final class Bridge {
         @JavascriptInterface public String cameras() { return Eye.list(cameras); }
+        @JavascriptInterface public void listen(final boolean on) {
+            main.post(new Runnable() { public void run() {
+                if (!on) { voice.stop(); return; }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) voice.start();
+                else requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 2);
+            } });
+        }
         @JavascriptInterface public void close() { main.post(new Runnable() { public void run() { eye.close(); } }); }
         @JavascriptInterface public void open(final int request, final String id, final int w, final int h, final int fps) {
             main.post(new Runnable() { public void run() {
@@ -102,6 +115,11 @@ public final class MainActivity extends Activity {
     private void js(String code) { if (web != null) web.evaluateJavascript(code, null); }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (code == 2) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) voice.start();
+            else js("hudVoiceStopped('Microphone permission was refused. Allow it in Android settings to use voice.')");
+            return;
+        }
         Runnable go = waiting;
         waiting = null;
         if (go != null) go.run();
@@ -115,16 +133,18 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() { js("typeof live!=='undefined'&&live&&openMenu(!menu)"); }
 
     // onStop, not onPause: the permission question pauses the app but must not close the camera.
-    @Override protected void onStop() { super.onStop(); paused = true; eye.close(); if (web != null) web.onPause(); }
+    @Override protected void onStop() { super.onStop(); paused = true; voice.pause(); eye.close(); if (web != null) web.onPause(); }
 
     @Override protected void onStart() {
         super.onStart();
         if (paused && web != null) { web.onResume(); js("window.hudCameraLost&&hudCameraLost();window.hudCamerasChanged&&hudCamerasChanged()"); }
+        voice.resume();
         paused = false;
     }
 
     @Override protected void onDestroy() {
         if (watch != null) cameras.unregisterAvailabilityCallback(watch);
+        voice.stop();
         eye.close();
         if (server != null) server.stop();
         if (web != null) { web.destroy(); web = null; }

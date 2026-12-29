@@ -18,7 +18,9 @@ On the Beam Pro, Chrome opens the rear camera slot but gets no picture while the
 
 In My Glasses, Default Air Casting and Capture with Glasses (Beta) must be on.
 
+Voice commands can be turned on in the app's menu. The phrases are matched in `hud.blood`.
+
 ## Limits
 
-- The Android app is tested on a desktop with a stand-in camera, not yet confirmed on a Beam Pro.
+- Voice commands use Android's speech recognizer, on the device where available. Otherwise audio may go to the speech service.
 - Reads printed English only.

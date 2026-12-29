@@ -40,3 +40,15 @@ test "enhance grades dark, blurry and sharp frames" {
     let tiny: Vec<u8> = []
     assert enhance(mut tiny, 64) == 0
 }
+
+test "spoken commands match whole phrases only" {
+    assert command("Read.") == 1
+    assert command("Hey glasses, read this please") == 1
+    assert command("glasses bigger") == 7
+    assert command("  HIDE   camera ") == 6
+    assert command("Hide") == 9
+    assert command("auto-read off") == 12
+    assert command("I read a book yesterday") == 0
+    assert command("") == 0
+    assert command("please") == 0
+}
