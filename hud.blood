@@ -1,0 +1,153 @@
+namespace hud
+
+const DAY: u64 = 86400
+const MAX_LINES: u64 = 5
+const MAX_CHARS: u64 = 30
+/// Edge energy below this means the frame is too blurry to read.
+const SHARP_MIN: u64 = 12
+
+const DAYS: [str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"]
+const MONTHS: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+priv fn two(n: u64) -> str {
+    if n < 10 { "0${n}" } else { "${n}" }
+}
+
+/// Clock and date lines for local seconds since 1970-01-01.
+pub fn clock(secs: u64) -> str {
+    let days = secs / DAY
+    let rest = secs % DAY
+    let z = days + 719468
+    let era = z / 146097
+    let doe = z - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let day = doy - (153 * mp + 2) / 5 + 1
+    let month = if mp < 10 { mp + 2 } else { mp - 10 }
+    let hh = two(rest / 3600)
+    let mm = two(rest % 3600 / 60)
+    let wd = DAYS[days % 7]
+    let mon = MONTHS[month]
+    "${hh}:${mm}\n${wd} ${day} ${mon}"
+}
+
+priv fn is_word(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b >= 128
+}
+
+/// Keeps a line only if it has two or more word bytes and they are at least half of it.
+priv fn worth_showing(line: str) -> bool {
+    let good: u64 = 0
+    for i in 0..line.len() {
+        if is_word(line.byte(i)) { good += 1 }
+    }
+    good >= 2 && good * 2 >= line.len()
+}
+
+priv fn shorten(line: str) -> str {
+    if line.len() <= MAX_CHARS { return line.clone() }
+    let cut = line.floor_char_boundary(MAX_CHARS - 3)
+    let head = line[0..cut]
+    "${head}..."
+}
+
+/// Turns raw recognized text into at most five short lines.
+pub fn tidy(raw: str) -> str {
+    let out = ""
+    let kept: u64 = 0
+    for line in raw.lines() {
+        let t = line.trim()
+        if kept < MAX_LINES && worth_showing(t) {
+            if kept > 0 { out.push("\n") }
+            out.push(shorten(t))
+            kept += 1
+        }
+    }
+    out
+}
+
+priv fn luma(px: [u8], i: u64) -> u64 {
+    (px[i].to_u64() * 77 + px[i + 1].to_u64() * 150 + px[i + 2].to_u64() * 29) / 256
+}
+
+/// Converts RGBA pixels to grey in place and stretches the contrast.
+/// Returns 0 for a bad size, 1 for too dark, 2 for too blurry, 3 for readable.
+pub fn enhance(mut px: [u8], width: u64) -> u32 {
+    let count = px.len() / 4
+    if width < 2 || count < width { return 0 }
+    let hist: Vec<u64> = Vec.filled(256, 0)
+    for p in 0..count {
+        let y = luma(px, p * 4)
+        hist[y] += 1
+        px[p * 4] = y.to_u8()
+    }
+    let clip = count / 50
+    let lo: u64 = 0
+    let seen = hist[0]
+    while seen <= clip && lo < 255 {
+        lo += 1
+        seen += hist[lo]
+    }
+    let hi: u64 = 255
+    seen = hist[255]
+    while seen <= clip && hi > 0 {
+        hi -= 1
+        seen += hist[hi]
+    }
+    if hi < 40 { return 1 }
+    let span = if hi > lo { hi - lo } else { 1 }
+    let edges: u64 = 0
+    let strong: u64 = 0
+    let prev: u64 = 0
+    for p in 0..count {
+        let i = p * 4
+        let y = px[i].to_u64()
+        let v = if y <= lo { 0 } else if y >= hi { 255 } else { (y - lo) * 255 / span }
+        if p % width != 0 {
+            let d = if v > prev { v - prev } else { prev - v }
+            if d > 8 {
+                edges += d
+                strong += 1
+            }
+        }
+        prev = v
+        let g = v.to_u8()
+        px[i] = g
+        px[i + 1] = g
+        px[i + 2] = g
+        px[i + 3] = 255
+    }
+    if span < 12 || strong == 0 || edges / strong < SHARP_MIN { 2 } else { 3 }
+}
+
+/// Copies text into the caller's buffer and returns the byte count, or 0 if it does not fit.
+priv fn emit(s: str, mut out: [u8]) -> u32 {
+    let n = s.len()
+    if n > out.len() { return 0 }
+    for i in 0..n { out[i] = s.byte(i) }
+    n.to_u32()
+}
+
+@export("hud_clock")
+pub fn hud_clock(secs: u32, mut out: [u8]) -> u32 { emit(clock(secs.to_u64()), mut out) }
+
+@export("hud_tidy")
+pub fn hud_tidy(raw: [u8], mut out: [u8]) -> u32 {
+    let text = std.text.from_utf8_slice(raw) ?? ""
+    emit(tidy(text), mut out)
+}
+
+@export("hud_enhance")
+pub fn hud_enhance(mut px: [u8], width: u32) -> u32 { enhance(mut px, width.to_u64()) }
+
+/// Keeps every export in the module: the linker follows only what this calls.
+@export("hud_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x4855_4400 {
+        let a: [u8; 4] = [0, 0, 0, 0]
+        let b: [u8; 4] = [0, 0, 0, 0]
+        return hud_clock(0, mut a) + hud_tidy(b, mut a) + hud_enhance(mut a, 1)
+    }
+    1
+}

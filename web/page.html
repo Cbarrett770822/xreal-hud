@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000"><title>Glasses HUD</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#000;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
+:root{--s:1;--mint:#7cf0c4}
+#hud{position:fixed;left:4vw;top:8vh;width:min(36vw,calc(26rem*var(--s)));font-size:calc(1.35rem*var(--s));line-height:1.4}
+#cam{color:var(--mint);font-size:.8em;min-height:1.4em}
+#time{font-size:3em;font-weight:500;line-height:1.15;font-variant-numeric:tabular-nums}
+#date{color:#cff5e6}
+#label{color:var(--mint);font-size:.8em;margin-top:1.4em;padding-top:.9em;border-top:2px solid var(--mint)}
+#text{white-space:pre-line;overflow-wrap:anywhere;font-weight:500}
+.off{visibility:hidden}
+body.live{cursor:none}
+#start{position:fixed;inset:0;background:#000;padding:8vh 6vw;overflow:auto;display:grid;gap:1.4rem;align-content:center;justify-items:start;font-size:1.1rem;line-height:1.5}
+#start[hidden],#read[hidden]{display:none}
+h1{font-size:2rem;font-weight:500}
+#start p{max-width:36rem;color:#cff5e6}
+.row{display:flex;flex-wrap:wrap;gap:.8rem}
+button,select{font:inherit;min-height:2.9rem;padding:.4rem 1.2rem;border-radius:8px;border:2px solid var(--mint);background:#000;color:#fff;max-width:100%}
+button.main{background:var(--mint);color:#04342c;font-weight:500}
+button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:3px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem}dt{color:var(--mint);font-weight:500}
+#err{color:#ffc6a8;min-height:1.5em}
+video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
+</style></head><body>
+<main id="hud" class="off">
+<div id="cam"></div><div id="time"></div><div id="date"></div>
+<div id="read" hidden><div id="label">Camera reads</div><div id="text" aria-live="polite"></div></div>
+</main>
+<section id="start">
+<h1>Glasses HUD</h1>
+<p>Black areas look see-through in the glasses. Text goes on the left, and the right side stays clear.</p>
+<div class="row"><button class="main" id="go">Start with camera</button><button id="nocam">Start without camera</button></div>
+<label>Camera <select id="pick"><option value="">Default (rear camera on phones)</option></select></label>
+<dl><dt>Space or tap</dt><dd>Read the text in front of you</dd><dt>X</dt><dd>Clear the result</dd><dt>H</dt><dd>Hide or show everything</dd><dt>K</dt><dd>Camera on or off</dd><dt>+ and -</dt><dd>Text size</dd><dt>Esc</dt><dd>Leave full screen</dd></dl>
+<p id="err" role="alert"></p>
+</section>
+<video id="v" muted playsinline></video>
+<script>
+const WASM="__WASM__",OCR="https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js";
+const $=id=>document.getElementById(id),v=$("v");
+let B,stream=null,busy=false,run=0,reader=null,live=false,lock=null;
+const enc=new TextEncoder,dec=new TextDecoder;
+function withMem(n,f){const p=B.blood_alloc(Math.max(n,16),16)>>>0;if(!p)throw Error("Out of memory");try{return f(p)}finally{B.blood_free(p,Math.max(n,16))}}
+const mem=(p,n)=>new Uint8Array(B.memory.buffer,p,n);
+const clock=s=>withMem(64,o=>dec.decode(mem(o,B.hud_clock(s,o,64)>>>0).slice()));
+function tidy(raw){const b=enc.encode(raw).slice(0,60000);return withMem(b.length,p=>{mem(p,b.length).set(b);return withMem(512,o=>{const n=B.hud_tidy(p,b.length,o,512)>>>0;return dec.decode(mem(o,n).slice())})})}
+function enhance(img){const n=img.data.length;return withMem(n,p=>{mem(p,n).set(img.data);const g=B.hud_enhance(p,n,img.width)>>>0;img.data.set(mem(p,n));return g})}
+function tick(){const now=new Date,[t,d]=clock(Math.floor(now/1000)-now.getTimezoneOffset()*60).split("\n");$("time").textContent=t;$("date").textContent=d;setTimeout(tick,1000-now.getMilliseconds())}
+function show(t){$("read").hidden=!t;$("text").textContent=t}
+const camLabel=()=>$("cam").textContent=stream?"\u25CF Camera on":"Camera off";
+function camOff(){run++;busy=false;stream?.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;camLabel()}
+async function camOn(){
+ if(!navigator.mediaDevices?.getUserMedia)throw Error("This browser only allows cameras on secure (https) pages.");
+ const id=$("pick").value,size={width:{ideal:1920},height:{ideal:1080}};
+ const s=await navigator.mediaDevices.getUserMedia({audio:false,video:id?{deviceId:{exact:id},...size}:{facingMode:{ideal:"environment"},...size}});
+ stream=s;s.getVideoTracks()[0].onended=()=>{if(stream===s){camOff();show("Camera disconnected")}};
+ v.srcObject=s;await v.play();camLabel();
+ const cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput"),cur=$("pick").value;
+ $("pick").length=1;cams.forEach((c,i)=>$("pick").add(new Option(c.label||"Camera "+(i+1),c.deviceId)));$("pick").value=cur}
+const why=e=>e.name==="NotAllowedError"?"Camera permission was refused. Allow it in the browser, or start without the camera.":e.name==="NotFoundError"?"No camera found. Connect one, or start without the camera.":e.name==="NotReadableError"?"Another app is using the camera. Close it and try again.":e.message;
+function getReader(){return reader??=(async()=>{
+ if(!window.Tesseract)await new Promise((ok,no)=>{const s=document.createElement("script");s.src=OCR;s.onload=ok;s.onerror=()=>{s.remove();no(Error("Needs internet the first time"))};document.head.append(s)});
+ return Tesseract.createWorker("eng")})().catch(e=>{reader=null;throw e})}
+async function read(){
+ if(busy)return;if(!stream||!v.videoWidth){show("Camera is off. Press K.");return}
+ busy=true;const me=++run;
+ try{
+  const k=Math.min(1,1600/v.videoWidth),c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
+  const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(v,0,0,c.width,c.height);
+  const img=x.getImageData(0,0,c.width,c.height),g=enhance(img);
+  if(g===1)return show("Too dark to read");if(g===2)return show("Too blurry. Hold still.");if(g!==3)return show("No picture from the camera");
+  x.putImageData(img,0,0);show("Reading...");
+  const w=await getReader(),r=await w.recognize(c);if(me!==run)return;
+  const good=r.data.confidence>=35?tidy(r.data.text):"";show(good||"No text found")
+ }catch(e){if(me===run)show("Could not read. "+(e?.message||e))}finally{if(me===run)busy=false}}
+async function wake(){try{lock=await navigator.wakeLock?.request("screen")}catch{}}
+async function begin(cam){
+ $("err").textContent="";
+ const fs=document.documentElement.requestFullscreen?.().catch(()=>{});
+ if(cam){try{await camOn()}catch(e){camOff();await fs;if(document.fullscreenElement)document.exitFullscreen();$("err").textContent=why(e);return}getReader().catch(()=>{})}else camLabel();
+ $("start").hidden=true;$("hud").classList.remove("off");document.body.classList.add("live");setTimeout(()=>live=true,300);wake()}
+let size=1;try{size=+localStorage.hudSize||1}catch{}
+function resize(d){size=Math.min(2,Math.max(.6,+(size+d).toFixed(1)));document.documentElement.style.setProperty("--s",size);try{localStorage.hudSize=size}catch{}}
+$("go").onclick=()=>begin(true);$("nocam").onclick=()=>begin(false);
+addEventListener("keydown",e=>{if(!live||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();
+ if(k===" "){e.preventDefault();read()}else if(k==="x"){run++;busy=false;show("")}else if(k==="h")$("hud").classList.toggle("off");
+ else if(k==="k"){stream?camOff():camOn().catch(e=>show(why(e)))}else if(k==="+"||k==="=")resize(.1);else if(k==="-")resize(-.1)});
+addEventListener("click",()=>{if(live)read()});
+document.addEventListener("visibilitychange",()=>{if(live&&!document.hidden)wake()});
+(async()=>{try{const b=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));B=(await WebAssembly.instantiate(b)).instance.exports;B.__wasm_call_ctors?.();resize(0);tick()}catch(e){$("err").textContent="Could not start: "+e.message;$("go").disabled=$("nocam").disabled=true}})();
+</script></body></html>
