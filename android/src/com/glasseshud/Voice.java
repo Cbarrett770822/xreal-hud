@@ -17,9 +17,9 @@ final class Voice {
     private final Context context;
     private final Handler main;
     private final Page page;
-    private final AudioManager audio;
     private SpeechRecognizer ears;
-    private boolean on, paused, muted;
+    private boolean on, paused;
+    private final Hush hush;
     private boolean onDevice = true, preferOffline = true;
     private int faults = 0;
     private final Runnable again = new Runnable() { public void run() { begin(); } };
@@ -27,8 +27,21 @@ final class Voice {
 
     Voice(Context context, Handler main, Page page) {
         this.context = context; this.main = main; this.page = page;
-        audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        hush = new Hush(new Hush.Sound() {
+            final AudioManager audio = (AudioManager) Voice.this.context.getSystemService(Context.AUDIO_SERVICE);
+            final android.content.SharedPreferences store = Voice.this.context.getSharedPreferences("hush", Context.MODE_PRIVATE);
+            public boolean playing() { return audio.isMusicActive(); }
+            public boolean silent(int stream) { return audio.isStreamMute(stream); }
+            public void set(int stream, boolean mute) { audio.adjustStreamVolume(stream, mute ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0); }
+            public int ringer() { return audio.getRingerMode(); }
+            public void ringer(int mode) { audio.setRingerMode(mode); }
+            public int load(String name, int other) { return store.getInt(name, other); }
+            public void save(String name, int value) { store.edit().putInt(name, value).commit(); }
+        });
+        hush.off();
     }
+
+    private final Runnable tick = new Runnable() { public void run() { hush.tick(); main.postDelayed(this, 1000); } };
 
     void start() { if (on) return; on = true; faults = 0; onDevice = true; preferOffline = true; begin(); }
     void stop() { on = false; quiet(); }
@@ -38,7 +51,9 @@ final class Voice {
     private void quiet() {
         main.removeCallbacks(again);
         drop();
-        unmute();
+        main.removeCallbacks(tick);
+        // The recognizer may still play its closing tone.
+        main.postDelayed(unmute, 700);
         page.listening(false, false);
     }
 
@@ -71,6 +86,8 @@ final class Voice {
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.getPackageName());
             if (preferOffline) i.putExtra("android.speech.extra.PREFER_OFFLINE", true);
             mute();
+            main.removeCallbacks(tick);
+            main.postDelayed(tick, 1000);
             ears.startListening(i);
         } catch (Exception e) { give("Voice could not start: " + e.getMessage()); }
     }
@@ -79,21 +96,10 @@ final class Voice {
 
     private void later(int ms) { main.removeCallbacks(again); main.postDelayed(again, ms); }
 
-    // Android beeps at the start of every phrase. Hide that, but never touch music that is playing.
-    private void mute() {
-        main.removeCallbacks(unmute);
-        try {
-            if (!muted && !audio.isMusicActive() && !audio.isStreamMute(AudioManager.STREAM_MUSIC)) { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); muted = true; }
-        } catch (Exception ignored) { }
-        main.postDelayed(unmute, 900);
-    }
-
-    private void unmute() {
-        main.removeCallbacks(unmute);
-        if (!muted) return;
-        muted = false;
-        try { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception ignored) { }
-    }
+    // Android plays a tone whenever recognition starts or stops. Hush keeps those tones silent for the whole
+    // listening time, but steps aside for music, and always puts the sound back.
+    private void mute() { main.removeCallbacks(unmute); hush.on(); }
+    private void unmute() { main.removeCallbacks(unmute); hush.off(); }
 
     private final class Listener implements RecognitionListener {
         private final SpeechRecognizer mine;
