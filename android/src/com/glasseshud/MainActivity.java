@@ -26,7 +26,18 @@ public final class MainActivity extends Activity {
     private Runnable waiting;
     private Voice voice;
     private KeyBox keys;
-    private boolean paused;
+    private boolean paused, watching;
+    private android.hardware.display.DisplayManager screens;
+    private final android.hardware.display.DisplayManager.DisplayListener screenWatch = new android.hardware.display.DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { glasses(true); }
+        @Override public void onDisplayRemoved(int id) { glasses(true); }
+        @Override public void onDisplayChanged(int id) { }
+    };
+    private final android.content.BroadcastReceiver usbWatch = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context c, android.content.Intent i) { glasses(false); }
+    };
+
+    private void glasses(boolean screen) { js("window.hudGlassesChanged&&hudGlassesChanged(" + screen + ")"); }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -40,9 +51,9 @@ public final class MainActivity extends Activity {
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
         eye = new Eye(cameras, view, main, new Runnable() { public void run() { js("window.hudCameraLost&&hudCameraLost()"); } });
         view.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
-            @Override public void onSurfaceTextureAvailable(SurfaceTexture t, int w, int h) { }
+            @Override public void onSurfaceTextureAvailable(SurfaceTexture t, int w, int h) { eye.ready(t); }
             @Override public void onSurfaceTextureSizeChanged(SurfaceTexture t, int w, int h) { }
-            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t) { eye.close(); return true; }
+            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t) { eye.gone(t); return false; }
             @Override public void onSurfaceTextureUpdated(SurfaceTexture t) { eye.newFrame(); }
         });
         keys = new KeyBox(this);
@@ -77,6 +88,13 @@ public final class MainActivity extends Activity {
         final String home = server.url();
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return !url.startsWith(home); }
+            // Android can end the page's process when memory is short. Start over instead of crashing or staying frozen.
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                web = null;
+                v.destroy();
+                main.post(new Runnable() { public void run() { recreate(); } });
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "HUDNative");
@@ -86,6 +104,13 @@ public final class MainActivity extends Activity {
             @Override public void onCameraAvailable(String id) { js("window.hudCamerasChanged&&hudCamerasChanged()"); }
         };
         cameras.registerAvailabilityCallback(watch, main);
+        // The glasses are a USB device and a screen. Either one coming or going means the Eye may have too.
+        screens = (android.hardware.display.DisplayManager) getSystemService(DISPLAY_SERVICE);
+        screens.registerDisplayListener(screenWatch, main);
+        android.content.IntentFilter usb = new android.content.IntentFilter("android.hardware.usb.action.USB_DEVICE_ATTACHED");
+        usb.addAction("android.hardware.usb.action.USB_DEVICE_DETACHED");
+        registerReceiver(usbWatch, usb);
+        watching = true;
     }
 
     final class Bridge {
@@ -182,6 +207,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (watch != null) cameras.unregisterAvailabilityCallback(watch);
+        if (watching) { screens.unregisterDisplayListener(screenWatch); unregisterReceiver(usbWatch); }
         voice.stop();
         eye.close();
         if (server != null) server.stop();

@@ -51,6 +51,7 @@ test "spoken commands match whole phrases only" {
     assert command("I read a book yesterday") == 0
     assert command("") == 0
     assert command("please") == 0
+    assert command("Reconnect camera") == 16
 }
 
 test "questions for Claude keep their wording" {

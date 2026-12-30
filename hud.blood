@@ -164,6 +164,7 @@ pub fn command(raw: str) -> u32 {
         "stop listening" | "voice off" => 13
         "camera off" | "turn off camera" | "turn off the camera" | "turn the camera off" => 14
         "camera on" | "turn on camera" | "turn on the camera" | "turn the camera on" => 15
+        "reconnect" | "reconnect camera" | "reconnect the camera" | "find camera" => 16
         _ => 0
     }
 }

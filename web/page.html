@@ -52,7 +52,7 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <dl><dt>Tap</dt><dd>Read the text in front of you</dd><dt>Menu</dt><dd>Auto read, camera, picture angle, text size</dd></dl>
 <p>Black areas look see-through in the glasses. To open this like an app with no browser bars, use Chrome's menu and choose Add to Home screen.</p>
 <p>On an XREAL Beam Pro, the glasses camera needs the Android app: <a href="glasses-hud.apk">download it here</a>.</p>
-<p>Version 10</p>
+<p>Version 11</p>
 </section>
 <section id="menu" hidden aria-label="Menu">
 <div>
@@ -64,7 +64,7 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <label>Feed size<select id="fsize"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
 <label>Picture angle<select id="rot"><option value="auto">Automatic</option><option value="0">As it is</option><option value="90">Turn 90 right</option><option value="180">Upside down</option><option value="270">Turn 90 left</option></select></label>
 </div>
-<div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><button id="find">Check for Xreal Eye</button><div id="found" aria-live="assertive"></div><div id="says" hidden><p>Say one of these on its own:</p><p>Read. Clear. Bigger. Smaller. Show camera. Hide camera. Hide display. Show display. Auto read on. Auto read off. Menu. Close. Camera off. Camera on. Stop listening.</p><p id="askhint" hidden>Or say Ask, then any question. It sends one picture to Claude over the internet.</p><p id="where"></p><p id="heard"></p></div><div id="info"></div></div>
+<div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><button id="redo">Reconnect camera</button><button id="find">Check for Xreal Eye</button><div id="found" aria-live="assertive"></div><div id="says" hidden><p>Say one of these on its own:</p><p>Read. Clear. Bigger. Smaller. Show camera. Hide camera. Hide display. Show display. Auto read on. Auto read off. Menu. Close. Camera off. Camera on. Reconnect. Stop listening.</p><p id="askhint" hidden>Or say Ask, then any question. It sends one picture to Claude over the internet.</p><p id="where"></p><p id="heard"></p></div><div id="info"></div></div>
 </section>
 <video id="v" muted playsinline></video>
 <script>
@@ -82,11 +82,11 @@ function enhance(img){const n=img.data.length;return withMem(n,p=>{mem(p,n).set(
 function tick(){const now=new Date,[t,d]=clock(Math.floor(now/1000)-now.getTimezoneOffset()*60).split("\n");$("time").textContent=t;$("date").textContent=d;setTimeout(tick,1000-now.getMilliseconds())}
 function fit(){const r=document.documentElement.style;let f=1;r.setProperty("--s",set.size);r.setProperty("--f",f);while(f>.5&&$("hud").getBoundingClientRect().bottom>innerHeight*.97)r.setProperty("--f",f=+(f-.05).toFixed(2))}
 function show(t,who){$("read").hidden=!t;$("label").textContent=who||"Camera reads";$("text").textContent=t;fit()}
-function camLabel(){$("cam").textContent=(stream||opening?"\u25CF Camera on":"Camera off")+(stream&&set.auto?", auto":"")+(hearing?", listening":"");$("power").textContent=stream?"Camera off":"Camera on";$("auto").setAttribute("aria-pressed",set.auto);$("feedbtn").setAttribute("aria-pressed",set.feed);$("better").setAttribute("aria-pressed",set.better);$("voice").setAttribute("aria-pressed",set.voice);$("says").hidden=!set.voice}
+function camLabel(){$("cam").textContent=(opening||later?"Connecting camera":stream?"\u25CF Camera on":"Camera off")+(stream&&set.auto?", auto":"")+(hearing?", listening":"");$("power").textContent=stream||opening||later?"Camera off":"Camera on";$("auto").setAttribute("aria-pressed",set.auto);$("feedbtn").setAttribute("aria-pressed",set.feed);$("better").setAttribute("aria-pressed",set.better);$("voice").setAttribute("aria-pressed",set.voice);$("says").hidden=!set.voice}
 function camOff(){run++;busy=false;stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});stream=null;v.srcObject=null;camLabel()}
 const MODES=[[1920,1080],[1920,1080,60],[1280,720],[1600,1200],[640,480],null];
 const modeName=m=>m?m[0]+" x "+m[1]+(m[2]?" at "+m[2]:""):"camera default";
-let seq=0,note="",log=[];
+let seq=0,note="",log=[],again=0,later=0;
 const oops=(name,msg)=>Object.assign(Error(msg),{name});
 async function picture(me){
  let seen=false,t0=performance.now(),limit=4500;
@@ -98,6 +98,7 @@ async function camOn(granted){
  const me=++seq;opening=true;want=true;sure=false;angle=0;log=[];
  try{
   const good=set.modes[set.cam],order=[good,...MODES.filter(m=>JSON.stringify(m)!==JSON.stringify(good))].filter(m=>m!==undefined);
+  if(again>0)order.length=Math.min(3,order.length);
   let black=null,err=null,opened=false;
   for(let n=0;n<=order.length;n++){
    const lastTry=n===order.length;if(lastTry&&!black)break;
@@ -111,16 +112,29 @@ async function camOn(granted){
     if(set.cam&&!opened&&(e.name==="OverconstrainedError"||e.name==="NotFoundError")){set.cam="";save();n--;continue}
     err=e;log.push(modeName(m)+": "+e.name);if(e.name==="NotFoundError")throw e;continue}
    if(me!==seq){s.getTracks().forEach(t=>t.stop());return}
-   opened=true;stream=s;const tr=s.getVideoTracks()[0];tr.onended=()=>{if(stream===s&&me===seq&&!opening){camOff();show("Camera disconnected")}};
+   opened=true;stream=s;const tr=s.getVideoTracks()[0];tr.onended=()=>{if(stream===s&&me===seq&&!opening){camOff();note="Camera lost. Reconnecting...";again=0;soon()}};
    v.srcObject=s;v.play().catch(()=>{});camLabel();granted?.();granted=null;listCams().catch(()=>{});
    const got=await picture(me);if(me!==seq)return;
    log.push(modeName(m)+": "+(got==="ok"?"picture "+v.videoWidth+" x "+v.videoHeight:got==="black"?"black picture":"no picture"+(tr.muted?" (muted by the system)":"")));
    if(got==="ok"||lastTry){set.modes[set.cam]=m;save();note=got==="ok"?"":"The picture is completely black";return}
    if(got==="black"&&!black)black={m}}
   camOff();if(!opened&&err)throw err;
-  throw oops("NoPicture","This camera opened but sent no picture. Try another camera in the menu, or replug the glasses and choose it again.")
- }catch(e){if(me===seq){camOff();if(e.name==="NoPicture")again=4;note=e.name==="NoPicture"?"No picture from this camera":""}throw e}
- finally{if(me===seq)opening=false}}
+  throw oops("NoPicture","This camera sent no picture. Replug the glasses, or try another camera in the menu.")
+ }catch(e){if(me===seq){camOff();note=e.name==="NoPicture"?"No picture from this camera":""}throw e}
+ finally{if(me===seq){opening=false;camLabel()}}}
+// Keeps trying for about a minute and a half, then waits for the glasses, a tap or "reconnect".
+const WAITS=[1500,3000,5000,8000,12000,15000];
+function soon(){clearTimeout(later);later=setTimeout(()=>{later=0;if(want&&!stream&&!opening&&!checking)connect()},WAITS[again]);camLabel()}
+async function connect(fresh){clearTimeout(later);later=0;if(fresh)again=0;
+ try{await camOn();if(stream){again=0;if(failed){failed=false;show("")}}}
+ catch(e){if(e.name==="NotAllowedError"||!want){failed=true;show(why(e));return}
+  if(++again<WAITS.length)soon();else{failed=true;note="";show(why(e)+" Tap to try again.");camLabel()}}}
+let settle=0,reopened=[];
+// Plugging in the glasses changes which camera answers, so a working camera is reopened too, but never in a loop.
+function glassesChanged(screen){if(!live||!want||checking)return;clearTimeout(settle);settle=setTimeout(()=>{if(!want||checking)return;
+ const healthy=stream&&!opening,t=Date.now();reopened=reopened.filter(x=>t-x<60000);if(healthy&&(!screenMoved||reopened.length>=2)){screenMoved=false;return}
+ screenMoved=false;if(healthy)reopened.push(t);connect(true)},2500);if(screen)screenMoved=true}
+let screenMoved=false,failed=false;
 async function listCams(){const cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput"&&d.deviceId);
  $("pick").length=1;cams.forEach((c,i)=>$("pick").add(new Option(c.label||"Camera "+(i+1),c.deviceId)));$("pick").value=set.cam;if($("pick").selectedIndex<0)$("pick").value=""}
 const why=e=>e.name==="NotAllowedError"?"Camera permission was refused. Allow it in the settings, or start without the camera.":e.name==="NotFoundError"?"No camera found. Start without the camera, or connect one.":e.name==="NotReadableError"?"Another app is using the camera. Close it and try again.":e.message;
@@ -136,7 +150,7 @@ async function words(rot){
  const[c,x]=grab(rot,1600),img=x.getImageData(0,0,c.width,c.height),g=enhance(img);
  if(g!==3)return{bad:g===1?"Too dark to read":g===2?"Too blurry. Hold still.":"No picture from the camera"};
  x.putImageData(img,0,0);
- const w=await getReader(),{data}=await w.recognize(c,{},{text:true,blocks:true});
+ const w=await getReader();let stuck;const{data}=await Promise.race([w.recognize(c,{},{text:true,blocks:true}),new Promise((_,no)=>{stuck=setTimeout(()=>{reader=null;w.terminate();no(Error("It took too long."))},40000)})]).finally(()=>clearTimeout(stuck));
  const lines=[];let score=0;
  for(const b of data.blocks||[])for(const p of b.paragraphs)for(const l of p.lines){const ok=l.words.filter(o=>o.confidence>=60);if(ok.length){lines.push(ok.map(o=>o.text).join(" "));for(const o of ok)if(o.confidence>=70)score+=o.text.replace(/[^\p{L}\p{N}]/gu,"").length}}
  return{text:tidy(lines.join("\n")),score}}
@@ -144,6 +158,7 @@ async function read(quiet){
  if(busy)return;if(!stream||!v.videoWidth){if(!quiet)show(opening?"Waiting for the camera...":"Camera is off. Turn it on in the menu.");return}
  busy=true;const me=++run,t0=performance.now();
  try{
+  if(!quiet){owner++;hold=0}
   if(!quiet)show(reader?"Reading...":"Getting the text reader...");
   const fixed=set.rot!=="auto",first=fixed?+set.rot:angle,tries=fixed||sure?[first]:[first,...[0,270,90,180].filter(a=>a!==first)];
   let best=null,next=0;
@@ -231,17 +246,17 @@ function preview(){const L=$("look"),x=L.getContext("2d");$("info").textContent=
  if(!stream||!v.videoWidth){x.clearRect(0,0,L.width,L.height);return}
  const[c]=grab(set.rot==="auto"?angle:+set.rot,480);L.width=c.width;L.height=c.height;x.drawImage(c,0,0)}
 // Questions for Claude. The Android app holds the key and sends the request.
-let asking=0,askId=0,hold=0,wantAsk=0,past=[];const canAsk=!!window.HUDNative?.ask;
+let owner=0,asking=0,askId=0,hold=0,wantAsk=0,past=[];const canAsk=!!window.HUDNative?.ask;
 if(canAsk){$("llm").hidden=false;$("askhint").hidden=false}
 function ask(q){if(asking)return;q=q.trim().slice(0,1000);if(!q)return;
  if(!HUDNative.hasKey()){show("Add your Claude API key in the menu first.","Claude");return}
  let jpeg="";if(stream&&v.videoWidth){const[c]=grab(set.rot==="auto"?angle:+set.rot,1568);jpeg=c.toDataURL("image/jpeg",.85).split(",")[1]}
  past=past.filter(p=>Date.now()-p.at<300000).slice(-3);
- const id=asking=++askId,me=++run;busy=false;asks[id]={q,me};show("Asking: "+q,"Claude");
+ const id=asking=++askId,me=++owner;run++;busy=false;setTimeout(()=>hudAnswer(id,null,"Claude took too long. Try again."),75000);asks[id]={q,me};show("Asking: "+q,"Claude");
  HUDNative.ask(id,set.model,q+(jpeg?"":" (No picture is available.)"),past.map(p=>"Question: "+p.q+"\nAnswer: "+p.a).join("\n"),jpeg)}
 const asks={};
 window.hudAnswer=(id,answer,trouble)=>{const a=asks[id];delete asks[id];if(asking===id)asking=0;if(!a)return;
- if(answer)past.push({q:a.q,a:answer.slice(0,600),at:Date.now()});if(a.me!==run)return;hold=performance.now()+20000;
+ if(answer)past.push({q:a.q,a:answer.slice(0,600),at:Date.now()});if(a.me!==owner)return;hold=performance.now()+20000;
  show(answer?answer.replace(/\*\*|^#+ /gm,"").slice(0,700):trouble||"No answer","Claude")};
 window.hudKey=t=>{$("keysaid").textContent=t};
 // Voice: the Android app listens and sends the phrases it may have heard, best guess first.
@@ -256,7 +271,7 @@ window.hudHeard=list=>{let c=0,said=list[0]||"";for(const t of list){const b=enc
  if(!c||!live)return;wantAsk=0;
  clearTimeout(heardAt);camLabel();$("cam").textContent="Heard: "+said;heardAt=setTimeout(camLabel,1800);
  const shut=()=>{if(menu)openMenu(false)},wantFeed=on=>{set.feed=on;save();shut()};
- ({1:()=>{shut();showHud();read()},2:clearText,3:()=>{showHud();if(!menu)openMenu(true)},4:shut,5:()=>{showHud();wantFeed(true)},6:()=>wantFeed(false),7:()=>resize(.2),8:()=>resize(-.2),9:()=>{shut();hideHud()},10:()=>{shut();showHud()},11:()=>{if(!set.auto)toggleAuto();shut()},12:()=>{if(set.auto)toggleAuto()},13:()=>voice(false),14:()=>{if(stream||opening)power()},15:()=>{if(!stream&&!opening)power()}})[c]?.()};
+ ({1:()=>{shut();showHud();read()},2:clearText,3:()=>{showHud();if(!menu)openMenu(true)},4:shut,5:()=>{showHud();wantFeed(true)},6:()=>wantFeed(false),7:()=>resize(.2),8:()=>resize(-.2),9:()=>{shut();hideHud()},10:()=>{shut();showHud()},11:()=>{if(!set.auto)toggleAuto();shut()},12:()=>{if(set.auto)toggleAuto()},13:()=>voice(false),14:()=>{if(stream||opening||later)power()},15:()=>{if(!stream&&!opening)connect(true)},16:()=>connect(true)})[c]?.()};
 let lock=null;async function wake(){try{lock=await navigator.wakeLock?.request("screen")}catch{}}
 async function full(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:"hide"});await screen.orientation?.lock?.("landscape")}catch{}fit()}
 function enter(){if($("start").hidden)return;$("start").hidden=true;$("hud").classList.remove("off");document.body.classList.add("live");camLabel();fit();setTimeout(()=>{live=true;if(set.voice&&canHear)HUDNative.listen(true)},300);wake()}
@@ -264,27 +279,27 @@ async function begin(cam){
  $("err").textContent="";const fs=full();
  if(!cam){enter();return}
  getReader().catch(()=>{});
- try{await camOn(enter)}catch(e){if($("start").hidden){show(why(e));return}want=false;await fs;if(document.fullscreenElement)document.exitFullscreen();$("err").textContent=why(e)}}
+ try{await camOn(enter)}catch(e){if($("start").hidden){if(e.name==="NotAllowedError")show(why(e));else{again=1;soon()}return}want=false;await fs;if(document.fullscreenElement)document.exitFullscreen();$("err").textContent=why(e)}}
 const hideHud=()=>{$("hud").classList.add("off");$("open").tabIndex=-1},showHud=()=>{$("hud").classList.remove("off");$("open").tabIndex=0};
 function resize(d){set.size=Math.min(2,Math.max(.6,+(set.size+d).toFixed(1)));save();fit()}
-const clearText=()=>{run++;busy=false;hold=0;wantAsk=0;show("")};
-const power=()=>{if(stream||opening){seq++;opening=false;note="";want=false;camOff()}else camOn().then(()=>getReader().catch(()=>{})).catch(e=>show(why(e)))};
+const clearText=()=>{run++;owner++;busy=false;hold=0;wantAsk=0;show("")};
+const power=()=>{if(stream||opening||later){clearTimeout(later);later=0;seq++;opening=false;note="";want=false;camOff()}else{getReader().catch(()=>{});connect(true)}};
 const toggleAuto=()=>{set.auto=!set.auto;done=prev=null;save();camLabel()};
 $("go").onclick=()=>begin(true);$("nocam").onclick=()=>begin(false);
 $("open").onclick=()=>openMenu(true);$("close").onclick=()=>openMenu(false);
 $("auto").onclick=toggleAuto;$("clear").onclick=clearText;$("hide").onclick=()=>{openMenu(false);hideHud()};
 $("smaller").onclick=()=>resize(-.1);$("bigger").onclick=()=>resize(.1);$("full").onclick=full;$("find").onclick=findEye;$("voice").onclick=()=>voice(!set.voice);$("what").onclick=()=>{openMenu(false);ask("What am I looking at?")};$("key").onclick=()=>HUDNative.enterKey();$("model").onchange=e=>{set.model=e.target.value;save()};$("better").onclick=()=>{set.better=!set.better;save();camLabel()};$("fsize").onchange=e=>{set.feedSize=e.target.value;save()};$("feedbtn").onclick=()=>{set.feed=!set.feed;save();camLabel()};$("power").onclick=power;
 $("rot").onchange=e=>{set.rot=e.target.value;sure=false;save()};
-$("pick").onchange=e=>{again=0;set.cam=e.target.value;save();show("");camOn().catch(e=>show(why(e)))};
-addEventListener("click",e=>{if(!live||menu||e.target.closest("button,select"))return;if($("hud").classList.contains("off"))showHud();else read()});
+$("pick").onchange=e=>{set.cam=e.target.value;save();show("");connect(true)};$("redo").onclick=()=>connect(true);
+addEventListener("click",e=>{if(!live||menu||e.target.closest("button,select"))return;if($("hud").classList.contains("off"))showHud();else if(want&&!stream&&!opening)connect(true);else read()});
 addEventListener("keydown",e=>{if(!live||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();
  if(menu){if(k==="escape"||k==="m")openMenu(false);return}
  if(k===" "||k==="enter"){if(e.target===$("open"))return;e.preventDefault();read()}else if(k==="m")openMenu(true);else if(k==="x")clearText();else if(k==="h")$("hud").classList.contains("off")?showHud():hideHud();
  else if(k==="k")power();else if(k==="a")toggleAuto();else if(k==="+"||k==="=")resize(.1);else if(k==="-")resize(-.1)});
 addEventListener("resize",fit);
-let again=0,later=0;function retry(){if(again>=4||later)return;later=setTimeout(()=>{later=0;if(!want||stream||opening)return;again++;camOn().then(()=>{if(stream){again=0;show("")}}).catch(e=>show(why(e)))},1500)}
-navigator.mediaDevices?.addEventListener?.("devicechange",()=>{if(opening)return;if(live&&want&&!stream)retry();else if(stream)listCams().catch(()=>{})});
-document.addEventListener("visibilitychange",()=>{if(!live||document.hidden)return;wake();if(want&&!stream&&!opening)retry();else if(stream)v.play().catch(()=>{})});
+navigator.mediaDevices?.addEventListener?.("glasseschange",e=>glassesChanged(e.screen));
+navigator.mediaDevices?.addEventListener?.("devicechange",()=>{if(opening||later)return;if(live&&want&&!stream&&again<WAITS.length)soon();else if(stream)listCams().catch(()=>{})});
+document.addEventListener("visibilitychange",()=>{if(!live||document.hidden)return;wake();if(want&&!stream&&!opening)connect(true);else if(stream)v.play().catch(()=>{})});
 if("serviceWorker" in navigator&&!window.HUDNative&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 (async()=>{try{const b=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));B=(await WebAssembly.instantiate(b)).instance.exports;B.__wasm_call_ctors?.();fit();tick()}catch(e){$("err").textContent="Could not start: "+e.message;$("go").disabled=$("nocam").disabled=true}})();
 </script></body></html>

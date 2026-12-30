@@ -7,7 +7,8 @@
   const nap = ms => new Promise(r => setTimeout(r, ms));
   const list = () => JSON.parse(N.cameras());
   window.hudCameraOpened = (id, error) => { waiting[id]?.(error); delete waiting[id]; };
-  window.hudCameraLost = () => { const t = now; if (t) { now = null; t.readyStateLost = true; t.dispatchEvent(new Event("ended")); } };
+  window.hudCameraLost = () => { const t = now; if (t) { now = null; t.dispatchEvent(new Event("ended")); } };
+  window.hudGlassesChanged = screen => md.dispatchEvent(Object.assign(new Event("glasseschange"), { screen }));
   window.hudCamerasChanged = () => md.dispatchEvent(new Event("devicechange"));
   md.enumerateDevices = async () => list().map(c => ({ kind: "videoinput", deviceId: c.id, label: c.label, groupId: "" }));
   md.getUserMedia = async ({ video }) => {
@@ -25,11 +26,17 @@
     track.getSettings = () => ({ deviceId: cam.id });
     track.stop = () => { if (now === track) { now = null; N.close(); } stop(); };
     now = track;
+    // Unplugging the glasses can stop the pictures without any message from Android, so silence counts as lost.
+    let fresh = performance.now();
     (async () => {
       while (now === track) {
+        const began = performance.now();
+        if (began - fresh > 5000) { if (now === track) { window.hudCameraLost(); N.close(); } break; }
         try {
-          const r = await fetch("frame", { cache: "no-store" });
+          const r = await fetch("frame", { cache: "no-store", signal: AbortSignal.timeout(4000) });
           if (r.status !== 200) { await nap(100); continue; }
+          if (now !== track) break;
+          fresh = performance.now();
           const turn = +r.headers.get("X-Turn"), flip = r.headers.get("X-Mirror") === "1", b = await createImageBitmap(await r.blob());
           const side = turn % 180 !== 0, w = side ? b.height : b.width, h = side ? b.width : b.height;
           if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -39,7 +46,8 @@
           x.drawImage(b, -b.width / 2, -b.height / 2);
           b.close();
           track.requestFrame();
-          await nap(5);
+          // About 15 pictures a second is smooth enough and leaves the screen thread free.
+          await nap(Math.max(5, 66 - (performance.now() - began)));
         } catch { await nap(200); }
       }
     })();
