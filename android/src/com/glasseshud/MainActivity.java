@@ -37,7 +37,14 @@ public final class MainActivity extends Activity {
         @Override public void onReceive(android.content.Context c, android.content.Intent i) { glasses(false); }
     };
 
-    private void glasses(boolean screen) { js("window.hudGlassesChanged&&hudGlassesChanged(" + screen + ")"); }
+    // The glasses carry a microphone too, so listening has to start again with whichever one is there now.
+    private final Runnable newMicrophone = new Runnable() { public void run() { if (voice != null) voice.restart(100); } };
+
+    private void glasses(boolean screen) {
+        main.removeCallbacks(newMicrophone);
+        main.postDelayed(newMicrophone, 3000);
+        js("window.hudGlassesChanged&&hudGlassesChanged(" + screen + ")");
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -60,6 +67,7 @@ public final class MainActivity extends Activity {
         voice = new Voice(this, main, new Voice.Page() {
             public void heard(String list) { js("hudHeard(" + list + ")"); }
             public void listening(boolean on, boolean local) { js("hudListening(" + on + "," + local + ")"); }
+            public void status(String text) { js("hudVoiceStatus(" + org.json.JSONObject.quote(text) + ")"); }
             public void stopped(String why) { js("hudVoiceStopped(" + org.json.JSONObject.quote(why) + ")"); }
         });
         try {
@@ -101,7 +109,8 @@ public final class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         web.loadUrl(home);
         watch = new CameraManager.AvailabilityCallback() {
-            @Override public void onCameraAvailable(String id) { js("window.hudCamerasChanged&&hudCamerasChanged()"); }
+            @Override public void onCameraAvailable(String id) { eye.taken(id, false); js("window.hudCamerasChanged&&hudCamerasChanged()"); }
+            @Override public void onCameraUnavailable(String id) { eye.taken(id, true); }
         };
         cameras.registerAvailabilityCallback(watch, main);
         // The glasses are a USB device and a screen. Either one coming or going means the Eye may have too.
@@ -114,7 +123,7 @@ public final class MainActivity extends Activity {
     }
 
     final class Bridge {
-        @JavascriptInterface public String cameras() { return Eye.list(cameras); }
+        @JavascriptInterface public String cameras() { return eye.list(cameras); }
         @JavascriptInterface public boolean hasKey() { return keys.has(); }
         @JavascriptInterface public void enterKey() { main.post(new Runnable() { public void run() { keyDialog(); } }); }
         @JavascriptInterface public void ask(final int request, final String model, final String question, final String earlier, final String jpeg) {

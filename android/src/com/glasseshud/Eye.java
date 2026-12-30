@@ -51,14 +51,33 @@ final class Eye {
         worker().post(new Runnable() { public void run() { t.release(); } });
     }
 
-    static String list(CameraManager m) {
+    private final java.util.Set<String> taken = java.util.Collections.synchronizedSet(new java.util.TreeSet<String>());
+
+    /** Android says when a camera is opened or freed by anyone, this app included. */
+    void taken(String id, boolean yes) { if (yes) taken.add(id); else taken.remove(id); }
+
+    // The words after the bar are shown to the person, so that a failure can be told apart from another app's use.
+    private static String state(int code) {
+        return "NotReadableError|" + (code == CameraDevice.StateCallback.ERROR_CAMERA_IN_USE ? "in use by another app" : code == CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE ? "too many cameras in use"
+            : code == CameraDevice.StateCallback.ERROR_CAMERA_DISABLED ? "blocked by Android" : code == CameraDevice.StateCallback.ERROR_CAMERA_DEVICE ? "camera fault" : code == CameraDevice.StateCallback.ERROR_CAMERA_SERVICE ? "camera service fault" : "error " + code);
+    }
+
+    private static String reason(Exception e) {
+        if (!(e instanceof CameraAccessException)) return "NotReadableError|" + e.getClass().getSimpleName();
+        int r = ((CameraAccessException) e).getReason();
+        return "NotReadableError|" + (r == CameraAccessException.CAMERA_IN_USE ? "in use by another app" : r == CameraAccessException.MAX_CAMERAS_IN_USE ? "too many cameras in use"
+            : r == CameraAccessException.CAMERA_DISABLED ? "blocked by Android" : r == CameraAccessException.CAMERA_DISCONNECTED ? "camera disconnected" : "camera fault");
+    }
+
+    String list(CameraManager m) {
         JSONArray all = new JSONArray();
+        Shot mine = current;
         try {
             for (String id : m.getCameraIdList()) {
                 Integer f = m.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING);
                 String face = f == null ? "other" : f == CameraCharacteristics.LENS_FACING_BACK ? "environment" : f == CameraCharacteristics.LENS_FACING_FRONT ? "user" : "external";
                 String name = face.equals("environment") ? "rear, or Xreal Eye" : face.equals("user") ? "front" : face;
-                all.put(new JSONObject().put("id", id).put("facing", face).put("label", "Camera " + id + " (" + name + ")"));
+                all.put(new JSONObject().put("id", id).put("facing", face).put("label", "Camera " + id + " (" + name + ")").put("busy", taken.contains(id) && !(mine != null && mine.id.equals(id))));
             }
         } catch (Exception ignored) { }
         return all.toString();
@@ -120,7 +139,7 @@ final class Eye {
             on.post(new Runnable() { public void run() { shut(); } });
         }
 
-        void tooLate() { if (!told) { if (current == this) current = null; told = true; then.done("NotReadableError"); drop(); } }
+        void tooLate() { if (!told) { if (current == this) current = null; told = true; then.done("NotReadableError|no answer from the camera"); drop(); } }
 
         private void fail(String error) { running = false; shut(); tell(error); }
 
@@ -137,11 +156,11 @@ final class Eye {
                 for (int i = 0; i < 40 && texture == null && !dropped; i++) SystemClock.sleep(50);
                 SurfaceTexture t = texture;
                 if (dropped) return;
-                if (t == null) { fail("NotReadableError"); return; }
+                if (t == null) { fail("NotReadableError|the screen was not ready"); return; }
                 final CameraCharacteristics info = manager.getCameraCharacteristics(id);
                 StreamConfigurationMap map = info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
                 Size[] sizes = map == null ? null : map.getOutputSizes(SurfaceTexture.class);
-                if (sizes == null || sizes.length == 0) { fail("NotReadableError"); return; }
+                if (sizes == null || sizes.length == 0) { fail("NotReadableError|no picture sizes"); return; }
                 Size best = null; long gap = Long.MAX_VALUE;
                 for (Size s : sizes) {
                     long g = wantW > 0 ? Math.abs(s.getWidth() - wantW) + Math.abs(s.getHeight() - wantH) : s.getWidth() > 1920 ? Long.MAX_VALUE - 1 : 1920 - s.getWidth();
@@ -160,17 +179,17 @@ final class Eye {
                             start(info);
                         } });
                     }
-                    @Override public void onDisconnected(CameraDevice d) { ended(d); }
-                    @Override public void onError(CameraDevice d, int code) { ended(d); }
+                    @Override public void onDisconnected(CameraDevice d) { ended(d, "NotReadableError|taken over or unplugged"); }
+                    @Override public void onError(CameraDevice d, int code) { ended(d, state(code)); }
                 }, on.handler);
             } catch (SecurityException e) { fail("NotAllowedError");
-            } catch (Exception e) { fail("NotReadableError"); }
+            } catch (Exception e) { fail(reason(e)); }
         }
 
-        private void ended(final CameraDevice d) {
+        private void ended(final CameraDevice d, String why) {
             final boolean was = running && !dropped;
             on.timed(new Runnable() { public void run() { shut(); d.close(); } });
-            tell("NotReadableError");
+            tell(why);
             if (was) main.post(new Runnable() { public void run() { if (current == Shot.this) { current = null; lost.run(); } } });
         }
 
@@ -190,12 +209,12 @@ final class Eye {
                             if (dropped || device == null) return;
                             session = s;
                             try { s.setRepeatingRequest(b.build(), null, on.handler); running = true; tell(null); }
-                            catch (Exception e) { fail("NotReadableError"); }
+                            catch (Exception e) { fail(reason(e)); }
                         } });
                     }
-                    @Override public void onConfigureFailed(CameraCaptureSession s) { if (!dropped) fail("NotReadableError"); }
+                    @Override public void onConfigureFailed(CameraCaptureSession s) { if (!dropped) fail("NotReadableError|picture size refused"); }
                 }, on.handler);
-            } catch (Exception e) { fail("NotReadableError"); }
+            } catch (Exception e) { fail(reason(e)); }
         }
     }
 

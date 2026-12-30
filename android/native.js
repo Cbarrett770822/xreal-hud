@@ -18,7 +18,7 @@
     const id = ++request, answer = new Promise(r => waiting[id] = r);
     N.open(id, cam.id, video.width?.ideal || 0, video.height?.ideal || 0, video.frameRate?.ideal || 0);
     const error = await answer;
-    if (error) throw new DOMException("The camera could not be opened", error);
+    if (error) { const [name, detail] = error.split("|"); throw Object.assign(new DOMException(detail || "The camera could not be opened", name), { detail }); }
     const canvas = document.createElement("canvas"), x = canvas.getContext("2d");
     canvas.width = 640; canvas.height = 480;
     const stream = canvas.captureStream(0), track = stream.getVideoTracks()[0], stop = track.stop.bind(track);
@@ -53,5 +53,6 @@
     })();
     return stream;
   };
+  window.hudCameraList = () => list().map(c => c.label + (c.busy ? ": in use by another app" : ": free")).join("\n");
   Object.defineProperty(navigator, "mediaDevices", { value: md, configurable: true });
 })();

@@ -6,13 +6,16 @@ import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.speech.*;
 import java.util.ArrayList;
 import org.json.JSONArray;
 
 /** Listens phrase after phrase with Android's speech recognizer, on the device itself where Android offers that. Main thread only. */
 final class Voice {
-    interface Page { void heard(String list); void listening(boolean on, boolean local); void stopped(String why); }
+    interface Page { void heard(String list); void listening(boolean on, boolean local); void stopped(String why); void status(String text); }
+
+    private static final int SILENT_MS = 10000, LONGEST_MS = 45000;
 
     private final Context context;
     private final Handler main;
@@ -21,7 +24,11 @@ final class Voice {
     private boolean on, paused;
     private final Hush hush;
     private boolean onDevice = true, preferOffline = true;
-    private int faults = 0;
+    private int faults = 0, hangs = 0;
+    private long began, sign;
+    private float loudest = -100;
+    private boolean open;
+    private String told = "";
     private final Runnable again = new Runnable() { public void run() { begin(); } };
     private final Runnable unmute = new Runnable() { public void run() { unmute(); } };
 
@@ -41,14 +48,37 @@ final class Voice {
         hush.off();
     }
 
-    private final Runnable tick = new Runnable() { public void run() { hush.tick(); main.postDelayed(this, 1000); } };
+    private final Runnable tick = new Runnable() { public void run() {
+        hush.tick();
+        main.postDelayed(this, 1000);
+        long now = SystemClock.elapsedRealtime();
+        if (!open) return;
+        // The recognizer reports the sound level all the time while it listens. If even that stops, it has hung,
+        // for example because unplugging the glasses took its microphone away.
+        if (now - sign > SILENT_MS) {
+            if (++hangs % 2 == 0) { onDevice = false; preferOffline = false; }
+            say("The speech service stopped responding. Restarting it.");
+            restart(300);
+        } else if (now - began > LONGEST_MS) restart(300);
+    } };
 
-    void start() { if (on) return; on = true; faults = 0; onDevice = true; preferOffline = true; begin(); }
+    /** Starts afresh, for example after the microphone changed. */
+    void restart(int ms) {
+        if (!on || paused) return;
+        open = false;
+        drop();
+        later(ms);
+    }
+
+    private void say(String text) { if (!text.equals(told)) { told = text; page.status(text); } }
+
+    void start() { if (on) return; on = true; faults = 0; hangs = 0; onDevice = true; preferOffline = true; begin(); }
     void stop() { on = false; quiet(); }
     void pause() { paused = true; quiet(); }
     void resume() { if (!paused) return; paused = false; if (on) begin(); }
 
     private void quiet() {
+        open = false;
         main.removeCallbacks(again);
         drop();
         main.removeCallbacks(tick);
@@ -88,6 +118,9 @@ final class Voice {
             mute();
             main.removeCallbacks(tick);
             main.postDelayed(tick, 1000);
+            began = sign = SystemClock.elapsedRealtime();
+            loudest = -100;
+            open = true;
             ears.startListening(i);
         } catch (Exception e) { give("Voice could not start: " + e.getMessage()); }
     }
@@ -101,35 +134,60 @@ final class Voice {
     private void mute() { main.removeCallbacks(unmute); hush.on(); }
     private void unmute() { main.removeCallbacks(unmute); hush.off(); }
 
+    private static String name(int code) {
+        switch (code) {
+            case 1: return "the network was too slow";
+            case 2: return "no network for the speech service";
+            case 3: return "the microphone could not be used";
+            case 4: return "the speech service had an error";
+            case 5: return "the speech service lost its connection";
+            case 8: return "the speech service is busy";
+            case 10: return "too many requests to the speech service";
+            case 11: return "the speech service disconnected";
+            case 12: case 13: return "English is not installed for speech";
+            default: return "speech error " + code;
+        }
+    }
+
     private final class Listener implements RecognitionListener {
         private final SpeechRecognizer mine;
         Listener(SpeechRecognizer mine) { this.mine = mine; }
-        public void onReadyForSpeech(Bundle b) { if (mine == ears) page.listening(true, onDevice); }
-        public void onBeginningOfSpeech() { }
-        public void onRmsChanged(float v) { }
+        public void onReadyForSpeech(Bundle b) { if (mine == ears) { sign(); page.listening(true, onDevice); } }
+        private void sign() { sign = SystemClock.elapsedRealtime(); }
+        public void onBeginningOfSpeech() { if (mine == ears) sign(); }
+        public void onRmsChanged(float v) { if (mine == ears) { sign(); if (v > loudest) loudest = v; } }
         public void onBufferReceived(byte[] b) { }
-        public void onEndOfSpeech() { }
+        public void onEndOfSpeech() { if (mine == ears) sign(); }
         public void onPartialResults(Bundle b) { }
         public void onEvent(int type, Bundle b) { }
         public void onResults(Bundle b) {
             if (mine != ears) return;
+            open = false;
             faults = 0;
+            hangs = 0;
+            say("Working. Speech was understood.");
             ArrayList<String> all = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
             if (all != null && !all.isEmpty()) page.heard(new JSONArray(all).toString().replace("\u2028", " ").replace("\u2029", " "));
             later(150);
         }
         public void onError(int code) {
             if (mine != ears) return;
+            open = false;
             // 6 and 7 only mean that nobody spoke or that nothing was understood.
-            if (code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || code == SpeechRecognizer.ERROR_NO_MATCH) { faults = 0; later(150); return; }
+            if (code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || code == SpeechRecognizer.ERROR_NO_MATCH) {
+                faults = 0;
+                say(code == SpeechRecognizer.ERROR_NO_MATCH ? "Heard sound but no clear words." : loudest < 1 ? "Listening, but the microphone hears almost nothing." : "Listening. No speech yet.");
+                later(150);
+                return;
+            }
             if (code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { give("Android refused the microphone. Allow it in Android settings."); return; }
             drop();
             page.listening(false, false);
             // 12 and 13 mean that the language is not on the device, so fall back one step at a time.
             if (code == 12 || code == 13) { if (onDevice) { onDevice = false; later(200); return; } if (preferOffline) { preferOffline = false; later(200); return; } }
             if (++faults == 2) { onDevice = false; preferOffline = false; }
-            if (faults >= 6) { give("Voice stopped working (code " + code + "). Turn it on again in the menu."); return; }
-            later(code == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 800 : 1000 * faults);
+            say("Trying again: " + name(code) + ".");
+            later(code == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 800 : Math.min(10000, 1000 * faults));
         }
     }
 }
