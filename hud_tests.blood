@@ -8,46 +8,14 @@ test "clock formats real dates" {
     assert clock(1709251200) == "00:00\nFri 1 Mar"
 }
 
-test "tidy drops noise, trims and limits lines" {
-    assert tidy("  CAFE  \n|~ .\n\nOpen till 23:00\n") == "CAFE\nOpen till 23:00"
-    assert tidy("") == ""
-    assert tidy("aa\nbb\ncc\ndd\nee\nff") == "aa\nbb\ncc\ndd\nee"
-    let ten = "abcdefghij"
-    assert tidy("${ten}${ten}${ten}${ten}${ten}${ten}") == "${ten}${ten}${ten}${ten}${ten}${ten}"
-    assert tidy("${ten}${ten}${ten}${ten}${ten}${ten}k") == "${ten}${ten}${ten}${ten}${ten}abcdefg..."
-}
-
-priv fn frame(w: u64, h: u64, shade: fn(u64) -> u64) -> Vec<u8> {
-    let v: Vec<u8> = []
-    for p in 0..w * h {
-        let s = shade(p % w).to_u8()
-        v.push(s)
-        v.push(s)
-        v.push(s)
-        v.push(255)
-    }
-    v
-}
-
-test "enhance grades dark, blurry and sharp frames" {
-    let dark = frame(64, 16, { x => x % 8 })
-    assert enhance(mut dark, 64) == 1
-    let flat = frame(64, 16, { _ => 120 })
-    assert enhance(mut flat, 64) == 2
-    let sharp = frame(64, 16, { x => if x / 4 % 2 == 0 { 90 } else { 150 } })
-    assert enhance(mut sharp, 64) == 3
-    assert sharp[0] == 0 && sharp[16] == 255
-    let tiny: Vec<u8> = []
-    assert enhance(mut tiny, 64) == 0
-}
-
 test "spoken commands match whole phrases only" {
     assert command("Read.") == 1
     assert command("Hey glasses, read this please") == 1
     assert command("glasses bigger") == 7
     assert command("  HIDE   camera ") == 6
     assert command("Hide") == 9
-    assert command("auto-read off") == 12
+    assert command("Turn the picture") == 17
+    assert command("auto read on") == 0
     assert command("I read a book yesterday") == 0
     assert command("") == 0
     assert command("please") == 0

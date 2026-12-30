@@ -65,7 +65,7 @@ public final class MainActivity extends Activity {
         try {
             server = new PageServer(new PageServer.Source() {
                 public InputStream file(String name) throws IOException {
-                    try { return getAssets().open("web/" + name); } catch (IOException e) { return getAssets().open("web/" + name + ".bin"); }
+                    return getAssets().open("web/" + name);
                 }
                 public PageServer.Picture picture() throws Exception { return eye.picture(); }
             }, 38417, new BigInteger(130, new SecureRandom()).toString(32));

@@ -4,8 +4,6 @@
   Referrer-Policy: no-referrer
 /sw.js
   Cache-Control: no-cache
-/ocr/*
-  Cache-Control: public, max-age=604800
 /glasses-hud.apk
   Content-Type: application/vnd.android.package-archive
   Cache-Control: no-cache

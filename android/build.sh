@@ -7,9 +7,8 @@ cd "$(dirname "$0")"
 : "${HUD_KEYSTORE:?}" "${HUD_KEYPASS:?}"
 export HUD_KEYPASS
 JAR=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
-rm -rf build; mkdir -p build/classes build/assets/web/ocr
-cp ../site/ocr/* build/assets/web/ocr/; cp ../site/icon-192.png native.js build/assets/web/
-mv build/assets/web/ocr/eng.traineddata.gz build/assets/web/ocr/eng.traineddata.gz.bin
+rm -rf build; mkdir -p build/classes build/assets/web
+cp ../site/icon-192.png native.js build/assets/web/
 python3 - <<'P'
 import re
 V=re.search(r'versionName="([^"]+)"',open("AndroidManifest.xml").read())[1]
