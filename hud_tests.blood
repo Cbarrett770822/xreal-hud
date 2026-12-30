@@ -52,3 +52,15 @@ test "spoken commands match whole phrases only" {
     assert command("") == 0
     assert command("please") == 0
 }
+
+test "questions for Claude keep their wording" {
+    assert question("Ask what's this plant?") == "what's this plant?"
+    assert question("Hey Claude, translate the sign") == "translate the sign"
+    assert question("ask cloud how tall is it") == "how tall is it"
+    assert question("Ask") == "?"
+    assert question("Hey Claude.") == "?"
+    assert question("okay cloud nine is nice") == ""
+    assert question("read this") == ""
+    assert question("don't ask me") == ""
+    assert question("") == ""
+}

@@ -34,6 +34,7 @@ a{color:var(--mint)}#err{color:#ffc6a8}#err:empty{display:none}
 #feed{position:fixed;right:4vw;top:6vh;max-width:46vw;text-align:right;color:var(--mint);font-size:calc(var(--u)*.7)}
 #live{display:block;margin-left:auto;border-radius:6px}#feedname{white-space:pre-line;overflow-wrap:anywhere;margin-top:.3em}
 #found{font-weight:500;font-size:1.1em}#found:empty{display:none}
+#keysaid:empty{display:none}
 #info{font-size:.85em;color:#cff5e6;white-space:pre-line}
 @media(max-width:560px){#menu{grid-template-columns:minmax(0,1fr)}#hud{width:88vw}}
 video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
@@ -41,7 +42,7 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <main id="hud" class="off">
 <div id="top"><span id="cam"></span><button id="open">Menu</button></div>
 <div id="time"></div><div id="date"></div>
-<div id="read" hidden><div id="label">Camera reads</div><div id="text" aria-live="polite"></div></div>
+<div id="read" hidden><div id="label"></div><div id="text" aria-live="polite"></div></div>
 </main>
 <figure id="feed" class="off"><canvas id="live" width="320" height="240" role="img" aria-label="Live camera feed"></canvas><figcaption id="feedname"></figcaption></figure>
 <section id="start">
@@ -51,23 +52,25 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <dl><dt>Tap</dt><dd>Read the text in front of you</dd><dt>Menu</dt><dd>Auto read, camera, picture angle, text size</dd></dl>
 <p>Black areas look see-through in the glasses. To open this like an app with no browser bars, use Chrome's menu and choose Add to Home screen.</p>
 <p>On an XREAL Beam Pro, the glasses camera needs the Android app: <a href="glasses-hud.apk">download it here</a>.</p>
-<p>Version 8</p>
+<p>Version 9</p>
 </section>
 <section id="menu" hidden aria-label="Menu">
 <div>
 <div class="row"><button class="main" id="close">Done</button><button id="auto" aria-pressed="false">Auto read</button><button id="clear">Clear text</button><button id="feedbtn" aria-pressed="true">Show feed</button><button id="better" aria-pressed="true">Clean up picture</button><button id="voice" aria-pressed="false" hidden>Voice commands</button><button id="hide">Hide display</button></div>
+<div class="row" id="llm" hidden><button id="what">Ask Claude: what is this?</button><button id="key">Claude API key</button><select id="model" aria-label="Claude model"><option value="claude-sonnet-5-6">Sonnet 5.6, better answers</option><option value="claude-haiku-5-5">Haiku 5.5, cheaper</option></select></div>
+<p id="keysaid" role="status"></p>
 <div class="row"><button id="smaller" aria-label="Smaller text">Text -</button><button id="bigger" aria-label="Bigger text">Text +</button><button id="full">Full screen</button><button id="power">Camera off</button></div>
 <label>Camera<select id="pick"><option value="">Rear camera, or glasses if switched on</option></select></label>
 <label>Feed size<select id="fsize"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
 <label>Picture angle<select id="rot"><option value="auto">Automatic</option><option value="0">As it is</option><option value="90">Turn 90 right</option><option value="180">Upside down</option><option value="270">Turn 90 left</option></select></label>
 </div>
-<div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><button id="find">Check for Xreal Eye</button><div id="found" aria-live="assertive"></div><div id="says" hidden><p>Say one of these on its own:</p><p>Read. Clear. Bigger. Smaller. Show camera. Hide camera. Hide display. Show display. Auto read on. Auto read off. Menu. Close. Camera off. Camera on. Stop listening.</p><p id="where"></p><p id="heard"></p></div><div id="info"></div></div>
+<div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><button id="find">Check for Xreal Eye</button><div id="found" aria-live="assertive"></div><div id="says" hidden><p>Say one of these on its own:</p><p>Read. Clear. Bigger. Smaller. Show camera. Hide camera. Hide display. Show display. Auto read on. Auto read off. Menu. Close. Camera off. Camera on. Stop listening.</p><p id="askhint" hidden>Or say Ask, then any question. It sends one picture to Claude over the internet.</p><p id="where"></p><p id="heard"></p></div><div id="info"></div></div>
 </section>
 <video id="v" muted playsinline></video>
 <script>
 const WASM="__WASM__",OCR=new URL("ocr/",location.href).href;
 const $=id=>document.getElementById(id),v=$("v");
-const set=Object.assign({size:1,rot:"auto",auto:false,cam:"",feed:true,feedSize:"medium",better:true,voice:false,modes:{}},(()=>{try{return JSON.parse(localStorage.hud||"{}")}catch{return{}}})());
+const set=Object.assign({size:1,rot:"auto",auto:false,cam:"",feed:true,feedSize:"medium",better:true,voice:false,model:"claude-sonnet-5-6",modes:{}},(()=>{try{return JSON.parse(localStorage.hud||"{}")}catch{return{}}})());
 const save=()=>{try{localStorage.hud=JSON.stringify(set)}catch{}};
 let B,stream=null,want=false,busy=false,run=0,reader=null,live=false,menu=false,angle=0,sure=false,last="No reading yet",opening=false;
 const enc=new TextEncoder,dec=new TextDecoder;
@@ -78,7 +81,7 @@ function tidy(raw){const b=enc.encode(raw).slice(0,60000);return withMem(b.lengt
 function enhance(img){const n=img.data.length;return withMem(n,p=>{mem(p,n).set(img.data);const g=B.hud_enhance(p,n,img.width)>>>0;img.data.set(mem(p,n));return g})}
 function tick(){const now=new Date,[t,d]=clock(Math.floor(now/1000)-now.getTimezoneOffset()*60).split("\n");$("time").textContent=t;$("date").textContent=d;setTimeout(tick,1000-now.getMilliseconds())}
 function fit(){const r=document.documentElement.style;let f=1;r.setProperty("--s",set.size);r.setProperty("--f",f);while(f>.5&&$("hud").getBoundingClientRect().bottom>innerHeight*.97)r.setProperty("--f",f=+(f-.05).toFixed(2))}
-function show(t){$("read").hidden=!t;$("text").textContent=t;fit()}
+function show(t,who){$("read").hidden=!t;$("label").textContent=who||"Camera reads";$("text").textContent=t;fit()}
 function camLabel(){$("cam").textContent=(stream||opening?"\u25CF Camera on":"Camera off")+(stream&&set.auto?", auto":"")+(hearing?", listening":"");$("power").textContent=stream?"Camera off":"Camera on";$("auto").setAttribute("aria-pressed",set.auto);$("feedbtn").setAttribute("aria-pressed",set.feed);$("better").setAttribute("aria-pressed",set.better);$("voice").setAttribute("aria-pressed",set.voice);$("says").hidden=!set.voice}
 function camOff(){run++;busy=false;stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});stream=null;v.srcObject=null;camLabel()}
 const MODES=[[1920,1080],[1920,1080,60],[1280,720],[1600,1200],[640,480],null];
@@ -154,7 +157,7 @@ async function read(quiet){
 let prev=null,done=null;
 function thumb(){const c=document.createElement("canvas");c.width=32;c.height=24;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(v,0,0,32,24);const d=x.getImageData(0,0,32,24).data,o=new Uint8Array(768);for(let i=0;i<768;i++)o[i]=d[i*4+1];return o}
 const diff=(a,b)=>{let s=0;for(let i=0;i<768;i++)s+=Math.abs(a[i]-b[i]);return s/768};
-setInterval(async()=>{if(!live||menu||!set.auto||busy||!stream||!v.videoWidth||document.hidden)return;
+setInterval(async()=>{if(!live||menu||!set.auto||busy||asking||performance.now()<hold||!stream||!v.videoWidth||document.hidden)return;
  const now=thumb(),still=prev&&diff(now,prev)<6;prev=now;if(still&&(!done||diff(now,done)>9)){done=now;await read(true)}},900);
 const bright=()=>{const t=thumb();let s=0;for(const x of t)s+=x;return s/768},nap=ms=>new Promise(r=>setTimeout(r,ms));
 const camName=()=>{const t=stream?.getVideoTracks()[0];if(!t)return"none";const f=t.getSettings?.().facingMode;return(t.label||"no name")+(f?" ("+f+")":"")};
@@ -223,17 +226,34 @@ function feed(){const ok=stream&&v.videoWidth,on=live&&!menu&&set.feed&&(ok||not
  if(gpu)gpu.draw(rot,set.better);else{const x=L.getContext("2d");if(x){const[c]=grab(rot,Math.max(w,h));x.imageSmoothingQuality="high";x.filter=set.better?"contrast(1.15) saturate(1.1)":"none";x.drawImage(c,0,0,w,h)}}}
 setInterval(feed,33);
 function openMenu(on){menu=on;if(!on){checking=false;$("found").textContent=""}$("menu").hidden=!on;document.body.classList.toggle("menu",on);clearInterval(looker);
- if(on){done=null;looker=setInterval(preview,200);preview();$("rot").value=set.rot;$("fsize").value=set.feedSize;$("close").focus()}else{fit();$("open").blur()}}
+ if(on){done=null;looker=setInterval(preview,200);preview();$("rot").value=set.rot;$("fsize").value=set.feedSize;$("model").value=set.model;$("close").focus()}else{fit();$("open").blur()}}
 function preview(){const L=$("look"),x=L.getContext("2d");$("info").textContent=(stream&&v.videoWidth?"Using: "+camName()+"\nText should look upright here.\nPicture "+v.videoWidth+" x "+v.videoHeight+", "+rate.toFixed(0)+" a second":opening?note:"Camera is off")+"\n"+last+(log.length?"\nTried:\n"+log.join("\n"):"");
  if(!stream||!v.videoWidth){x.clearRect(0,0,L.width,L.height);return}
  const[c]=grab(set.rot==="auto"?angle:+set.rot,480);L.width=c.width;L.height=c.height;x.drawImage(c,0,0)}
+// Questions for Claude. The Android app holds the key and sends the request.
+let asking=0,askId=0,hold=0,wantAsk=0,past=[];const canAsk=!!window.HUDNative?.ask;
+if(canAsk){$("llm").hidden=false;$("askhint").hidden=false}
+function ask(q){if(asking)return;q=q.trim().slice(0,1000);if(!q)return;
+ if(!HUDNative.hasKey()){show("Add your Claude API key in the menu first.","Claude");return}
+ let jpeg="";if(stream&&v.videoWidth){const[c]=grab(set.rot==="auto"?angle:+set.rot,1568);jpeg=c.toDataURL("image/jpeg",.85).split(",")[1]}
+ past=past.filter(p=>Date.now()-p.at<300000).slice(-3);
+ const id=asking=++askId,me=++run;busy=false;asks[id]={q,me};show("Asking: "+q,"Claude");
+ HUDNative.ask(id,set.model,q+(jpeg?"":" (No picture is available.)"),past.map(p=>"Question: "+p.q+"\nAnswer: "+p.a).join("\n"),jpeg)}
+const asks={};
+window.hudAnswer=(id,answer,trouble)=>{const a=asks[id];delete asks[id];if(asking===id)asking=0;if(!a)return;
+ if(answer)past.push({q:a.q,a:answer.slice(0,600),at:Date.now()});if(a.me!==run)return;hold=performance.now()+20000;
+ show(answer?answer.replace(/\*\*|^#+ /gm,"").slice(0,700):trouble||"No answer","Claude")};
+window.hudKey=t=>{$("keysaid").textContent=t};
 // Voice: the Android app listens and sends the phrases it may have heard, best guess first.
 let hearing=false,heardAt=0;const canHear=!!window.HUDNative?.listen;$("voice").hidden=!canHear;
 function voice(on){if(!canHear)return;set.voice=on;save();if(!on)hearing=false;HUDNative.listen(on);camLabel()}
 window.hudListening=(on,local)=>{hearing=on&&set.voice;if(on)$("where").textContent=local?"Speech is recognized on this device.":"Speech goes through this device's speech service, which may send audio over the internet.";camLabel()};
 window.hudVoiceStopped=why=>{set.voice=false;hearing=false;save();camLabel();show(why);$("heard").textContent=why};
 window.hudHeard=list=>{let c=0,said=list[0]||"";for(const t of list){const b=enc.encode(t).slice(0,400);c=withMem(b.length,p=>{mem(p,b.length).set(b);return B.hud_command(p,b.length)>>>0});if(c){said=t;break}}
- $("heard").textContent="Last heard: "+said+(c?"":" (not a command)");if(!c||!live)return;
+ let q="";if(canAsk&&!c){for(const t of list){const b=enc.encode(t).slice(0,2000);q=withMem(b.length,p=>withMem(2048,o=>{mem(p,b.length).set(b);return dec.decode(mem(o,B.hud_question(p,b.length,o,2048)>>>0).slice())}));if(q){said=t;break}}
+  if(!q&&performance.now()<wantAsk)q=list[0]||""}
+ $("heard").textContent="Last heard: "+said+(c||q?"":" (not a command)");if(live&&q){if(menu)openMenu(false);showHud();if(q==="?"){wantAsk=performance.now()+10000;show("What would you like to know?","Claude")}else{wantAsk=0;ask(q)}return}
+ if(!c||!live)return;wantAsk=0;
  clearTimeout(heardAt);camLabel();$("cam").textContent="Heard: "+said;heardAt=setTimeout(camLabel,1800);
  const shut=()=>{if(menu)openMenu(false)},wantFeed=on=>{set.feed=on;save();shut()};
  ({1:()=>{shut();showHud();read()},2:clearText,3:()=>{showHud();if(!menu)openMenu(true)},4:shut,5:()=>{showHud();wantFeed(true)},6:()=>wantFeed(false),7:()=>resize(.2),8:()=>resize(-.2),9:()=>{shut();hideHud()},10:()=>{shut();showHud()},11:()=>{if(!set.auto)toggleAuto();shut()},12:()=>{if(set.auto)toggleAuto()},13:()=>voice(false),14:()=>{if(stream||opening)power()},15:()=>{if(!stream&&!opening)power()}})[c]?.()};
@@ -247,13 +267,13 @@ async function begin(cam){
  try{await camOn(enter)}catch(e){if($("start").hidden){show(why(e));return}want=false;await fs;if(document.fullscreenElement)document.exitFullscreen();$("err").textContent=why(e)}}
 const hideHud=()=>{$("hud").classList.add("off");$("open").tabIndex=-1},showHud=()=>{$("hud").classList.remove("off");$("open").tabIndex=0};
 function resize(d){set.size=Math.min(2,Math.max(.6,+(set.size+d).toFixed(1)));save();fit()}
-const clearText=()=>{run++;busy=false;show("")};
+const clearText=()=>{run++;busy=false;hold=0;wantAsk=0;show("")};
 const power=()=>{if(stream||opening){seq++;opening=false;note="";want=false;camOff()}else camOn().then(()=>getReader().catch(()=>{})).catch(e=>show(why(e)))};
 const toggleAuto=()=>{set.auto=!set.auto;done=prev=null;save();camLabel()};
 $("go").onclick=()=>begin(true);$("nocam").onclick=()=>begin(false);
 $("open").onclick=()=>openMenu(true);$("close").onclick=()=>openMenu(false);
 $("auto").onclick=toggleAuto;$("clear").onclick=clearText;$("hide").onclick=()=>{openMenu(false);hideHud()};
-$("smaller").onclick=()=>resize(-.1);$("bigger").onclick=()=>resize(.1);$("full").onclick=full;$("find").onclick=findEye;$("voice").onclick=()=>voice(!set.voice);$("better").onclick=()=>{set.better=!set.better;save();camLabel()};$("fsize").onchange=e=>{set.feedSize=e.target.value;save()};$("feedbtn").onclick=()=>{set.feed=!set.feed;save();camLabel()};$("power").onclick=power;
+$("smaller").onclick=()=>resize(-.1);$("bigger").onclick=()=>resize(.1);$("full").onclick=full;$("find").onclick=findEye;$("voice").onclick=()=>voice(!set.voice);$("what").onclick=()=>{openMenu(false);ask("What am I looking at?")};$("key").onclick=()=>HUDNative.enterKey();$("model").onchange=e=>{set.model=e.target.value;save()};$("better").onclick=()=>{set.better=!set.better;save();camLabel()};$("fsize").onchange=e=>{set.feedSize=e.target.value;save()};$("feedbtn").onclick=()=>{set.feed=!set.feed;save();camLabel()};$("power").onclick=power;
 $("rot").onchange=e=>{set.rot=e.target.value;sure=false;save()};
 $("pick").onchange=e=>{again=0;set.cam=e.target.value;save();show("");camOn().catch(e=>show(why(e)))};
 addEventListener("click",e=>{if(!live||menu||e.target.closest("button,select"))return;if($("hud").classList.contains("off"))showHud();else read()});

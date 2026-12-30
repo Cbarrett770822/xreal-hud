@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.glasseshud" android:versionCode="3" android:versionName="3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.glasseshud" android:versionCode="4" android:versionName="4">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="30"/>
   <uses-permission android:name="android.permission.CAMERA"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-  <!-- INTERNET is needed only to load the bundled page from this app's own 127.0.0.1 server. -->
+  <!-- INTERNET loads the bundled page from this app's own 127.0.0.1 server, and sends questions to Claude when asked. -->
   <uses-permission android:name="android.permission.INTERNET"/>
   <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>
   <uses-feature android:name="android.hardware.microphone" android:required="false"/>

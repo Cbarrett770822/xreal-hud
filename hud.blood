@@ -168,6 +168,33 @@ pub fn command(raw: str) -> u32 {
     }
 }
 
+/// Finds a question for Claude in a spoken phrase: "ask what is this" gives "what is this".
+/// Gives "?" for "ask" with nothing after it, and "" if the phrase is not a question for Claude.
+pub fn question(raw: str) -> str {
+    let n = raw.len()
+    let at: u64 = 0
+    let asked = false
+    let opening = true
+    while opening {
+        let start = at
+        while start < n && !is_word(raw.byte(start)) { start += 1 }
+        let end = start
+        while end < n && is_word(raw.byte(end)) { end += 1 }
+        let word = plain(raw[start..end])
+        let called = word == "ask" || word == "claude"
+        let filler = word == "hey" || word == "ok" || word == "okay" || word == "glasses" || word == "please"
+        let misheard = asked && (word == "cloud" || word == "clawed" || word == "clod")
+        if called { asked = true }
+        if called || filler || misheard { at = end } else {
+            opening = false
+            at = start
+        }
+    }
+    if !asked { return "" }
+    if at >= n { return "?" }
+    raw[at..n].trim().clone()
+}
+
 /// Copies text into the caller's buffer and returns the byte count, or 0 if it does not fit.
 priv fn emit(s: str, mut out: [u8]) -> u32 {
     let n = s.len()
@@ -185,6 +212,9 @@ pub fn hud_tidy(raw: [u8], mut out: [u8]) -> u32 {
     emit(tidy(text), mut out)
 }
 
+@export("hud_question")
+pub fn hud_question(raw: [u8], mut out: [u8]) -> u32 { emit(question(std.text.from_utf8_slice(raw) ?? ""), mut out) }
+
 @export("hud_command")
 pub fn hud_command(raw: [u8]) -> u32 { command(std.text.from_utf8_slice(raw) ?? "") }
 
@@ -197,7 +227,7 @@ pub fn root(flag: u32) -> u32 {
     if flag == 0x4855_4400 {
         let a: [u8; 4] = [0, 0, 0, 0]
         let b: [u8; 4] = [0, 0, 0, 0]
-        return hud_clock(0, mut a) + hud_tidy(b, mut a) + hud_command(b) + hud_enhance(mut a, 1)
+        return hud_clock(0, mut a) + hud_tidy(b, mut a) + hud_command(b) + hud_question(b, mut a) + hud_enhance(mut a, 1)
     }
     1
 }

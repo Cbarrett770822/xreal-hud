@@ -25,6 +25,7 @@ public final class MainActivity extends Activity {
     private CameraManager.AvailabilityCallback watch;
     private Runnable waiting;
     private Voice voice;
+    private KeyBox keys;
     private boolean paused;
 
     @Override protected void onCreate(Bundle state) {
@@ -44,6 +45,7 @@ public final class MainActivity extends Activity {
             @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t) { eye.close(); return true; }
             @Override public void onSurfaceTextureUpdated(SurfaceTexture t) { eye.newFrame(); }
         });
+        keys = new KeyBox(this);
         voice = new Voice(this, main, new Voice.Page() {
             public void heard(String list) { js("hudHeard(" + list + ")"); }
             public void listening(boolean on, boolean local) { js("hudListening(" + on + "," + local + ")"); }
@@ -88,6 +90,22 @@ public final class MainActivity extends Activity {
 
     final class Bridge {
         @JavascriptInterface public String cameras() { return Eye.list(cameras); }
+        @JavascriptInterface public boolean hasKey() { return keys.has(); }
+        @JavascriptInterface public void enterKey() { main.post(new Runnable() { public void run() { keyDialog(); } }); }
+        @JavascriptInterface public void ask(final int request, final String model, final String question, final String earlier, final String jpeg) {
+            new Thread(new Runnable() { public void run() {
+                String answer = null, trouble = null;
+                try {
+                    String key = null;
+                    try { key = keys.read(); } catch (Exception e) { keys.clear(); }
+                    if (key == null) throw new Claude.Trouble("Add your Claude API key in the menu first.");
+                    answer = Claude.ask(Claude.API, key, Claude.body(model, question, earlier, jpeg));
+                } catch (Claude.Trouble e) { trouble = e.getMessage();
+                } catch (Exception e) { trouble = "The question could not be sent."; }
+                final String code = "hudAnswer(" + request + "," + quote(answer) + "," + quote(trouble) + ")";
+                main.post(new Runnable() { public void run() { js(code); } });
+            } }, "ask").start();
+        }
         @JavascriptInterface public void listen(final boolean on) {
             main.post(new Runnable() { public void run() {
                 if (!on) { voice.stop(); return; }
@@ -111,6 +129,26 @@ public final class MainActivity extends Activity {
     }
 
     private void answer(int request, String error) { js("hudCameraOpened(" + request + "," + (error == null ? "null" : "'" + error + "'") + ")"); }
+
+    private static String quote(String s) { return s == null ? "null" : org.json.JSONObject.quote(s).replace("\u2028", " ").replace("\u2029", " "); }
+
+    // The key is typed into an Android box, so the page never sees it.
+    private void keyDialog() {
+        final android.widget.EditText box = new android.widget.EditText(this);
+        box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        box.setHint("sk-ant-...");
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+        b.setTitle("Claude API key").setMessage("Paste your key. It is stored encrypted on this device and sent only to Anthropic.").setView(box);
+        b.setPositiveButton("Save", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
+            String key = box.getText().toString().trim(), said;
+            if (!key.matches("sk-ant-[A-Za-z0-9_-]{20,}")) said = "That does not look like a Claude API key. It starts with sk-ant-";
+            else try { keys.save(key); said = "Key saved."; } catch (Exception e) { said = "The key could not be saved."; }
+            js("hudKey(" + quote(said) + ")");
+        } });
+        b.setNegativeButton("Cancel", null);
+        if (keys.has()) b.setNeutralButton("Remove key", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) { keys.clear(); js("hudKey('Key removed.')"); } });
+        b.show();
+    }
 
     private void js(String code) { if (web != null) web.evaluateJavascript(code, null); }
 
