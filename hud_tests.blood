@@ -31,5 +31,11 @@ test "questions for Claude keep their wording" {
     assert question("okay cloud nine is nice") == ""
     assert question("read this") == ""
     assert question("don't ask me") == ""
+    assert question("As what is this") == "what is this"
+    assert question("asked what's on the sign") == "what's on the sign"
+    assert question("Us, translate this") == "translate this"
+    assert question("as far as I know") == ""
+    assert question("us and them") == ""
+    assert question("what is this") == ""
     assert question("") == ""
 }

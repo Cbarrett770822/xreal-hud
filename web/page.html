@@ -54,11 +54,11 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <dl><dt>Tap</dt><dd>Claude reads the text in front of you</dd><dt>Say</dt><dd>Ask, then any question</dd><dt>Menu</dt><dd>Voice, camera, picture angle, text size</dd></dl>
 <p>Black areas look see-through in the glasses. To open this like an app with no browser bars, use Chrome's menu and choose Add to Home screen.</p>
 <p>On an XREAL Beam Pro, the glasses camera needs the Android app: <a href="glasses-hud.apk">download it here</a>.</p>
-<p>Version 13</p>
+<p>Version 14</p>
 </section>
 <section id="menu" hidden aria-label="Menu">
 <div>
-<div class="row"><button class="main" id="close">Done</button><button id="clear">Clear text</button><button id="feedbtn" aria-pressed="true">Show feed</button><button id="better" aria-pressed="true">Clean up picture</button><button id="voice" aria-pressed="false" hidden>Voice commands</button><button id="hide">Hide display</button></div>
+<div class="row"><button class="main" id="close">Done</button><button id="clear">Clear text</button><button id="feedbtn" aria-pressed="true">Show feed</button><button id="better" aria-pressed="true">Clean up picture</button><button id="voice" aria-pressed="false" hidden>Voice commands</button><button id="free" aria-pressed="false" hidden>Answer without "Ask"</button><button id="hide">Hide display</button></div>
 <div class="row" id="llm" hidden><button id="readit">Read text</button><button id="what">Ask Claude: what is this?</button><button id="key">Claude API key</button><select id="model" aria-label="Claude model"><option value="claude-sonnet-5-6">Sonnet 5.6, better answers</option><option value="claude-haiku-5-5">Haiku 5.5, cheaper</option></select></div>
 <p id="keysaid" role="status"></p>
 <div class="row"><button id="smaller" aria-label="Smaller text">Text -</button><button id="bigger" aria-label="Bigger text">Text +</button><button id="full">Full screen</button><button id="power">Camera off</button></div>
@@ -66,13 +66,13 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <label>Feed size<select id="fsize"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
 <label>Picture angle<select id="rot"><option value="0">As it is</option><option value="90">Turn 90 right</option><option value="180">Upside down</option><option value="270">Turn 90 left</option></select></label>
 </div>
-<div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><button id="redo">Reconnect camera</button><button id="find">Check for Xreal Eye</button><div id="found" aria-live="assertive"></div><div id="says" hidden><p>Say one of these on its own:</p><p>Read. Clear. Bigger. Smaller. Show camera. Hide camera. Hide display. Show display. Turn picture. Menu. Close. Camera off. Camera on. Reconnect. Stop listening.</p><p id="askhint" hidden>Or say Ask, then any question. Read, Ask and a tap each send one picture to Claude over the internet.</p><p id="vstate"></p><p id="where"></p><p id="heard"></p></div><div id="info"></div></div>
+<div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><button id="redo">Reconnect camera</button><button id="find">Check for Xreal Eye</button><div id="found" aria-live="assertive"></div><div id="says" hidden><p>Say one of these on its own:</p><p>Read. Clear. Bigger. Smaller. Show camera. Hide camera. Hide display. Show display. Turn picture. Menu. Close. Camera off. Camera on. Reconnect. Stop listening.</p><p id="askhint" hidden>Or say Ask, then any question. With Answer without Ask switched on, everything you or people near you say that is not a command goes to Claude with a picture. Read, Ask and a tap each send one picture to Claude over the internet.</p><p id="vstate"></p><p id="where"></p><p id="heard"></p></div><div id="info"></div></div>
 </section>
 <video id="v" muted playsinline></video>
 <script>
 const WASM="__WASM__";
 const $=id=>document.getElementById(id),v=$("v");
-const set=Object.assign({size:1,rot:"0",cam:"",feed:true,feedSize:"medium",better:true,voice:false,model:"claude-sonnet-5-6",modes:{}},(()=>{try{return JSON.parse(localStorage.hud||"{}")}catch{return{}}})());
+const set=Object.assign({size:1,rot:"0",cam:"",feed:true,feedSize:"medium",better:true,voice:false,free:false,model:"claude-sonnet-5-6",modes:{}},(()=>{try{return JSON.parse(localStorage.hud||"{}")}catch{return{}}})());
 if(!["0","90","180","270"].includes(set.rot))set.rot="0";
 const save=()=>{try{localStorage.hud=JSON.stringify(set)}catch{}};
 let B,stream=null,want=false,live=false,menu=false,last="",opening=false;
@@ -87,7 +87,7 @@ let asked="",flash="",flashAt=0;
 function said(){const t=flash||asked;$("you").textContent=t?"You: "+t:"";$("read").hidden=!t&&!$("text").textContent;fit()}
 function show(t,who,you){if(you){clearTimeout(flashAt);flash=""}asked=(you||"").slice(0,140);$("label").textContent=who||"";$("text").textContent=t;said()}
 function heardCommand(t){clearTimeout(flashAt);flash=t;said();flashAt=setTimeout(()=>{flash="";said()},2500)}
-function camLabel(){$("cam").textContent=(opening||later?"Connecting camera":stream?"\u25CF Camera on":"Camera off")+(missed?"\nHeard: "+missed:hearing?", listening":set.voice&&canHear?", voice starting":"");$("power").textContent=stream||opening||later?"Camera off":"Camera on";$("feedbtn").setAttribute("aria-pressed",set.feed);$("better").setAttribute("aria-pressed",set.better);$("voice").setAttribute("aria-pressed",set.voice);$("says").hidden=!set.voice}
+function camLabel(){$("cam").textContent=(opening||later?"Connecting camera":stream?"\u25CF Camera on":"Camera off")+(missed?"\nHeard: "+missed:hearing?(set.free?", answering everything":", listening"):set.voice&&canHear?", voice starting":"");$("power").textContent=stream||opening||later?"Camera off":"Camera on";$("feedbtn").setAttribute("aria-pressed",set.feed);$("better").setAttribute("aria-pressed",set.better);$("voice").setAttribute("aria-pressed",set.voice);$("free").hidden=!canAsk||!set.voice;$("free").setAttribute("aria-pressed",set.free);$("says").hidden=!set.voice}
 function camOff(){stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});stream=null;v.srcObject=null;camLabel()}
 const MODES=[[1920,1080],[1920,1080,60],[1280,720],[1600,1200],[640,480],null];
 const modeName=m=>m?m[0]+" x "+m[1]+(m[2]?" at "+m[2]:""):"camera default";
@@ -229,11 +229,13 @@ function ask(q,shown){q=q.trim().slice(0,1000);if(!q)return;shown=shown||q;
  let jpeg="";if(stream&&v.videoWidth){const[c]=grab(+set.rot,1568);jpeg=c.toDataURL("image/jpeg",.85).split(",")[1]}
  past=past.filter(p=>Date.now()-p.at<300000).slice(-3);
  // A newer question replaces an older one that is still waiting.
- const id=asking=++askId,me=++owner;setTimeout(()=>hudAnswer(id,null,"Claude took too long. Try again."),75000);asks[id]={q:shown,me};show("Thinking...","Claude",shown);
+ const id=asking=++askId,me=++owner;setTimeout(()=>hudAnswer(id,null,"Claude took too long. Try again."),75000);asks[id]={q:shown,me,at:performance.now()};show("Thinking...","Claude",shown);
  HUDNative.ask(id,set.model,q+(jpeg?"":" (No picture is available.)"),past.map(p=>"Question: "+p.q+"\nAnswer: "+p.a).join("\n"),jpeg)}
 function read(shown){if(!canAsk)return ask(READ);if(!stream||!v.videoWidth){show(opening||later?"Waiting for the camera...":"Camera is off. Turn it on in the menu.","",shown);return}ask(READ,shown||"Read this")}
 const asks={};
+setInterval(()=>{const a=asking&&asks[asking];if(!a||a.me!==owner)return;const s=Math.round((performance.now()-a.at)/1000);if(s>=5)$("text").textContent="Thinking... "+s+" s"},1000);
 window.hudAnswer=(id,answer,trouble)=>{const a=asks[id];delete asks[id];if(asking===id)asking=0;if(!a)return;
+ last="Last question: "+(answer?"answered":trouble)+" after "+((performance.now()-a.at)/1000).toFixed(1)+" s";
  if(answer)past.push({q:a.q,a:answer.slice(0,600),at:Date.now()});if(a.me!==owner)return;
  show(answer?answer.replace(/\*\*|^#+ /gm,"").slice(0,900):trouble||"No answer","Claude",a.q)};
 window.hudKey=t=>{$("keysaid").textContent=t};
@@ -245,9 +247,9 @@ window.hudVoiceStatus=t=>{$("vstate").textContent="Voice: "+t};
 window.hudVoiceStopped=why=>{set.voice=false;hearing=false;save();camLabel();show(why);$("heard").textContent=why};
 window.hudHeard=list=>{let c=0,heard=list[0]||"";for(const t of list){const b=enc.encode(t).slice(0,400);c=withMem(b.length,p=>{mem(p,b.length).set(b);return B.hud_command(p,b.length)>>>0});if(c){heard=t;break}}
  let q="";if(canAsk&&!c){for(const t of list){const b=enc.encode(t).slice(0,2000);q=withMem(b.length,p=>withMem(2048,o=>{mem(p,b.length).set(b);return dec.decode(mem(o,B.hud_question(p,b.length,o,2048)>>>0).slice())}));if(q){heard=t;break}}
-  if(!q&&performance.now()<wantAsk)q=list[0]||""}
- $("heard").textContent="Last heard: "+heard+(c||q?"":" (not a command)");if(live&&q){if(menu)openMenu(false);showHud();if(q==="?"){wantAsk=performance.now()+10000;show("What would you like to know?","Claude",heard)}else{wantAsk=0;ask(q)}return}
- clearTimeout(missedAt);missed=c||!live?"":heard.slice(0,48);camLabel();if(missed)missedAt=setTimeout(()=>{missed="";camLabel()},3000);
+  if(!q&&(performance.now()<wantAsk||(set.free&&/\S\s+\S/.test(heard))))q=heard}
+ $("heard").textContent="Last heard: "+heard+(c||q?"":" (not a command)");if(live&&q){clearTimeout(missedAt);missed="";camLabel();if(menu)openMenu(false);showHud();if(q==="?"){wantAsk=performance.now()+10000;show("What would you like to know?","Claude",heard)}else{wantAsk=0;ask(q)}return}
+ clearTimeout(missedAt);missed=c||!live?"":heard.slice(0,48)+(canAsk&&/^\W*(what|who|where|when|why|how|which|is|are|can|could|does|do|will|translate|tell|explain|describe)\b/i.test(heard)?"\nSay \"Ask\" first to send this to Claude.":"");camLabel();if(missed)missedAt=setTimeout(()=>{missed="";camLabel()},4500);
  if(!c||!live)return;wantAsk=0;
  const shut=()=>{if(menu)openMenu(false)},wantFeed=on=>{set.feed=on;save();shut()};
  ({1:()=>{shut();showHud();read(heard)},2:clearText,3:()=>{showHud();if(!menu)openMenu(true)},4:shut,5:()=>{showHud();wantFeed(true)},6:()=>wantFeed(false),7:()=>resize(.2),8:()=>resize(-.2),9:()=>{shut();setTimeout(hideHud,900)},10:()=>{shut();showHud()},13:()=>voice(false),14:()=>{if(stream||opening||later)power()},15:()=>{if(!stream&&!opening)connect(true)},16:()=>connect(true),17:turn})[c]?.();
@@ -267,7 +269,7 @@ const power=()=>{if(stream||opening||later){clearTimeout(later);later=0;seq++;op
 $("go").onclick=()=>begin(true);$("nocam").onclick=()=>begin(false);
 $("open").onclick=()=>openMenu(true);$("close").onclick=()=>openMenu(false);
 $("clear").onclick=clearText;$("hide").onclick=()=>{openMenu(false);hideHud()};
-$("smaller").onclick=()=>resize(-.1);$("bigger").onclick=()=>resize(.1);$("full").onclick=full;$("find").onclick=findEye;$("voice").onclick=()=>voice(!set.voice);$("what").onclick=()=>{openMenu(false);ask("What am I looking at?")};$("readit").onclick=()=>{openMenu(false);read()};$("key").onclick=()=>HUDNative.enterKey();$("model").onchange=e=>{set.model=e.target.value;save()};$("better").onclick=()=>{set.better=!set.better;save();camLabel()};$("fsize").onchange=e=>{set.feedSize=e.target.value;save()};$("feedbtn").onclick=()=>{set.feed=!set.feed;save();camLabel()};$("power").onclick=power;
+$("smaller").onclick=()=>resize(-.1);$("bigger").onclick=()=>resize(.1);$("full").onclick=full;$("find").onclick=findEye;$("voice").onclick=()=>voice(!set.voice);$("what").onclick=()=>{openMenu(false);ask("What am I looking at?")};$("readit").onclick=()=>{openMenu(false);read()};$("free").onclick=()=>{set.free=!set.free;save();camLabel()};$("key").onclick=()=>HUDNative.enterKey();$("model").onchange=e=>{set.model=e.target.value;save()};$("better").onclick=()=>{set.better=!set.better;save();camLabel()};$("fsize").onchange=e=>{set.feedSize=e.target.value;save()};$("feedbtn").onclick=()=>{set.feed=!set.feed;save();camLabel()};$("power").onclick=power;
 $("rot").onchange=e=>{set.rot=e.target.value;save()};
 $("pick").onchange=e=>{set.cam=e.target.value;save();show("");connect(true)};$("redo").onclick=()=>connect(true);
 addEventListener("click",e=>{if(!live||menu||e.target.closest("button,select"))return;if($("hud").classList.contains("off"))showHud();else if(want&&!stream&&!opening)connect(true);else if(!asking)read()});

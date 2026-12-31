@@ -79,6 +79,32 @@ pub fn command(raw: str) -> u32 {
     }
 }
 
+/// Words that usually start a question or a request.
+priv fn starts_question(word: str) -> bool {
+    match word {
+        "what" | "who" | "whose" | "where" | "when" | "why" | "how" | "which" | "is" | "are" | "can" | "could" | "does" | "do" | "did" | "will" | "would" | "should" | "translate" | "tell" | "explain" | "describe" | "identify" | "show" | "find" => true
+        _ => false
+    }
+}
+
+/// Words that speech recognition often writes for "ask".
+priv fn sounds_like_ask(word: str) -> bool {
+    match word {
+        "as" | "us" | "ass" | "asks" | "asked" | "ax" | "axe" | "arc" | "ark" | "task" | "mask" | "ast" | "asa" | "has" | "else" => true
+        _ => false
+    }
+}
+
+/// The first word at or after a position, in lower case.
+priv fn word_at(raw: str, from: u64) -> str {
+    let n = raw.len()
+    let start = from
+    while start < n && !is_word(raw.byte(start)) { start += 1 }
+    let end = start
+    while end < n && is_word(raw.byte(end)) { end += 1 }
+    plain(raw[start..end])
+}
+
 /// Finds a question for Claude in a spoken phrase: "ask what is this" gives "what is this".
 /// Gives "?" for "ask" with nothing after it, and "" if the phrase is not a question for Claude.
 pub fn question(raw: str) -> str {
@@ -92,7 +118,7 @@ pub fn question(raw: str) -> str {
         let end = start
         while end < n && is_word(raw.byte(end)) { end += 1 }
         let word = plain(raw[start..end])
-        let called = word == "ask" || word == "claude"
+        let called = word == "ask" || word == "claude" || (!asked && sounds_like_ask(word) && starts_question(word_at(raw, end)))
         let filler = word == "hey" || word == "ok" || word == "okay" || word == "glasses" || word == "please"
         let misheard = asked && (word == "cloud" || word == "clawed" || word == "clod")
         if called { asked = true }
