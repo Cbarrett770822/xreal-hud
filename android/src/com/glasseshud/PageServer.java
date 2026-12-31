@@ -84,7 +84,7 @@ final class PageServer {
             ByteArrayOutputStream all = new ByteArrayOutputStream();
             byte[] b = new byte[65536];
             for (int n = in.read(b); n >= 0; n = in.read(b)) all.write(b, 0, n);
-            head(out, "200 OK", type(name), all.size(), "Cache-Control: no-cache\r\n");
+            head(out, "200 OK", type(name), all.size(), name.endsWith(".jpg") ? "Cache-Control: no-store\r\n" : "Cache-Control: no-cache\r\n"); // a deleted memory must not live on in the cache
             all.writeTo(out);
         } finally { in.close(); }
     }
@@ -98,6 +98,7 @@ final class PageServer {
         if (n.endsWith(".html")) return "text/html; charset=utf-8";
         if (n.endsWith(".js")) return "text/javascript; charset=utf-8";
         if (n.endsWith(".png")) return "image/png";
+        if (n.endsWith(".jpg")) return "image/jpeg";
         if (n.endsWith(".webmanifest")) return "application/manifest+json";
         return "application/octet-stream";
     }

@@ -88,6 +88,8 @@ pub fn command(raw: str) -> u32 {
         "conversation off" | "chat off" => 28
         "thanks" | "thank you" | "thank you very much" | "thanks a lot" | "thats all" | "that s all" | "never mind" | "nevermind" | "goodbye" | "bye" | "stop" | "end conversation" => 29
         "new conversation" | "new chat" | "start over" | "forget this conversation" | "change the subject" => 30
+        "show my memories" | "show memories" | "my memories" | "memories" | "list memories" | "list my memories" | "open memories" | "open my memories" => 31
+        "forget that" | "forget this" | "delete that" | "delete this" | "delete that memory" | "delete this memory" | "forget that memory" | "forget the last one" | "delete the last one" | "delete the last memory" => 32
         _ => 0
     }
 }
@@ -145,6 +147,43 @@ pub fn question(raw: str) -> str {
     raw[at..n].trim().clone()
 }
 
+/// Finds what to remember in a spoken phrase: "remember, I parked on level 3" gives "I parked on level 3".
+/// Gives "?" for "remember this" with no note, and "" if the phrase is not a request to remember.
+pub fn memory_note(raw: str) -> str {
+    let n = raw.len()
+    let at: u64 = 0
+    let found = false
+    let opening = true
+    while opening {
+        let word = word_at(raw, at)
+        let start = at
+        while start < n && !is_word(raw.byte(start)) { start += 1 }
+        let filler = word == "hey" || word == "ok" || word == "okay" || word == "glasses" || word == "please" || word == "claude" || word == "ask"
+        if !found && word == "remember" { found = true } else if found || !filler { opening = false }
+        if opening { at = start + word.len() } else { at = start }
+    }
+    if !found { return "" }
+    let rest = plain(raw[at..n])
+    if rest == "" || rest == "this" || rest == "that" || rest == "it" || rest == "this please" || rest == "this place" { return "?" }
+    if rest.starts_with("when ") || rest.starts_with("the time ") || rest.starts_with("how ") { return "" }
+    if rest.starts_with("that ") { return raw[at + 4..n].trim().clone() }
+    raw[at..n].trim().clone()
+}
+
+/// How far a phrase asks about something saved: 0 not at all, 1 perhaps, 2 clearly.
+pub fn recall(raw: str) -> u32 {
+    let s = plain(raw)
+    let spaces: u64 = 0
+    for i in 0..s.len() { if s.byte(i) == ' ' { spaces += 1 } }
+    let clear = s.starts_with("where did i ") || s.starts_with("what did i ") || s.starts_with("when did i ") || s.starts_with("where have i ")
+        || s.starts_with("where is my ") || s.starts_with("where s my ") || s.starts_with("where are my ") || s.starts_with("where was my ")
+        || s.starts_with("what was that ") || s.starts_with("what was the ") || s.starts_with("do you remember ") || s.starts_with("find my ")
+    if clear && spaces >= 3 { return 2 }
+    let perhaps = s.contains("remember") || s.contains("memory") || s.contains("memories") || s.contains(" did i ") || s.contains(" i saved") || s.contains(" i parked")
+        || s.contains("last time") || s.contains("find my ") || s.contains("where is my ") || s.contains("where s my ") || s.contains("where are my ")
+    if perhaps { 1 } else { 0 }
+}
+
 /// Copies text into the caller's buffer and returns the byte count, or 0 if it does not fit.
 priv fn emit(s: str, mut out: [u8]) -> u32 {
     let n = s.len()
@@ -159,6 +198,12 @@ pub fn hud_clock(secs: u32, mut out: [u8]) -> u32 { emit(clock(secs.to_u64()), m
 @export("hud_question")
 pub fn hud_question(raw: [u8], mut out: [u8]) -> u32 { emit(question(std.text.from_utf8_slice(raw) ?? ""), mut out) }
 
+@export("hud_memory_note")
+pub fn hud_memory_note(raw: [u8], mut out: [u8]) -> u32 { emit(memory_note(std.text.from_utf8_slice(raw) ?? ""), mut out) }
+
+@export("hud_recall")
+pub fn hud_recall(raw: [u8]) -> u32 { recall(std.text.from_utf8_slice(raw) ?? "") }
+
 @export("hud_command")
 pub fn hud_command(raw: [u8]) -> u32 { command(std.text.from_utf8_slice(raw) ?? "") }
 
@@ -168,7 +213,7 @@ pub fn root(flag: u32) -> u32 {
     if flag == 0x4855_4400 {
         let a: [u8; 4] = [0, 0, 0, 0]
         let b: [u8; 4] = [0, 0, 0, 0]
-        return hud_clock(0, mut a) + hud_command(b) + hud_question(b, mut a)
+        return hud_clock(0, mut a) + hud_command(b) + hud_recall(b) + hud_memory_note(b, mut a) + hud_question(b, mut a)
     }
     1
 }

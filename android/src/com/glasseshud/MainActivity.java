@@ -26,6 +26,7 @@ public final class MainActivity extends Activity {
     private Runnable waiting;
     private Voice voice;
     private Speaker speaker;
+    private Memories memories;
     private KeyBox keys;
     private boolean paused, watching;
     private android.hardware.display.DisplayManager screens;
@@ -65,6 +66,7 @@ public final class MainActivity extends Activity {
             @Override public void onSurfaceTextureUpdated(SurfaceTexture t) { eye.newFrame(); }
         });
         keys = new KeyBox(this);
+        memories = new Memories(new File(getFilesDir(), "memories"));
         voice = new Voice(this, main, new Voice.Page() {
             public void heard(String list) { js("hudHeard(" + list + ")"); }
             public void listening(boolean on, boolean local) { js("hudListening(" + on + "," + local + ")"); }
@@ -78,6 +80,7 @@ public final class MainActivity extends Activity {
         try {
             server = new PageServer(new PageServer.Source() {
                 public InputStream file(String name) throws IOException {
+                    if (name.startsWith("memory/")) return memories.open(name.substring(7));
                     return getAssets().open("web/" + name);
                 }
                 public PageServer.Picture picture() throws Exception { return eye.picture(); }
@@ -133,6 +136,15 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void quit() { main.post(new Runnable() { public void run() { speaker.stop(); voice.stop(); eye.close(); finishAndRemoveTask(); } }); }
         /** Speaks the text, or stops speaking if it is empty. */
         @JavascriptInterface public void say(final String text) { main.post(new Runnable() { public void run() { speaker.say(text); } }); }
+        @JavascriptInterface public int memoryAdd(String note, String jpeg) {
+            byte[] picture = null;
+            try { if (jpeg != null && jpeg.length() > 0) picture = android.util.Base64.decode(jpeg, android.util.Base64.DEFAULT); } catch (IllegalArgumentException e) { return 0; }
+            return memories.add(System.currentTimeMillis(), note, picture);
+        }
+        @JavascriptInterface public String memoryList() { return memories.list(); }
+        @JavascriptInterface public boolean memoryDescribe(int id, String about) { return memories.describe(id, about); }
+        @JavascriptInterface public boolean memoryRemove(int id) { return memories.remove(id); }
+        @JavascriptInterface public void memoryClear() { memories.clear(); }
         @JavascriptInterface public boolean hasKey() { return keys.has(); }
         @JavascriptInterface public void enterKey() { main.post(new Runnable() { public void run() { keyDialog(); } }); }
         @JavascriptInterface public void ask(final int request, final String model, final String question, final String earlier, final String jpeg) {

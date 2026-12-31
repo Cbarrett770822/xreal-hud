@@ -60,3 +60,27 @@ test "questions for Claude keep their wording" {
     assert question("what is this") == ""
     assert question("") == ""
 }
+
+test "notes to remember keep their wording" {
+    assert memory_note("Remember this.") == "?"
+    assert memory_note("Hey glasses, remember this") == "?"
+    assert memory_note("Remember, I parked on Level 3, bay 42.") == "I parked on Level 3, bay 42."
+    assert memory_note("remember that the code is on the door") == "the code is on the door"
+    assert memory_note("please remember this wine is good") == "this wine is good"
+    assert memory_note("remember when we went to Penang") == ""
+    assert memory_note("I remember this place") == ""
+    assert memory_note("do you remember the wine") == ""
+    assert memory_note("") == ""
+}
+
+test "questions about memories are told from ordinary talk" {
+    assert recall("Where did I park?") == 2
+    assert recall("Where's my car parked") == 2
+    assert recall("What was that wine called?") == 2
+    assert recall("what was that") == 0
+    assert recall("do you remember the wifi name") == 2
+    assert recall("which bay did I choose") == 1
+    assert recall("what is this plant") == 0
+    assert command("show my memories") == 31
+    assert command("forget that") == 32
+}
