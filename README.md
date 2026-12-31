@@ -26,6 +26,8 @@ Say "Remember this", or "Remember" and a note, to save a picture. Memories stay 
 
 The display rests as a dot and a clock. The dot breathes while listening, spins while Claude thinks, pulses while speaking, shows a shrinking ring while you can reply, and turns amber for a problem. Tap it for the menu. Answers fade once there has been time to read them, unless Keep answers on screen is on. The camera picture shows briefly when one is taken, or always, or never. The logo source is `art/logo.svg`.
 
+Say "Show me how to get to" and a place. The Google Maps app on the device works out the walk and guides, and Glasses HUD shows the next turn from its notification. This needs Notification access, which the app uses only for Google Maps, and optionally Display over other apps, so that the display comes back by itself. Nothing from the notification is stored or sent. For walking, not for driving.
+
 Answers are read aloud with Android's own voice. Say "Sound off" or "Sound on" to change that.
 
 ## Limits

@@ -84,3 +84,19 @@ test "questions about memories are told from ordinary talk" {
     assert command("show my memories") == 31
     assert command("forget that") == 32
 }
+
+test "a request for the way gives the place as it was said" {
+    assert destination("Show me how to get to KLCC") == "KLCC"
+    assert destination("Show me how to get to Suria KLCC, please.") == "Suria KLCC,"
+    assert destination("Hey glasses, take me to Pasar Seni station.") == "Pasar Seni station"
+    assert destination("how do I get to 12 Jalan Ampang") == "12 Jalan Ampang"
+    assert destination("Can you show me the way to the nearest toilet?") == "the nearest toilet"
+    assert destination("navigate to home") == "home"
+    assert destination("Get directions to KL Sentral") == "KL Sentral"
+    assert destination("how do I get to know you") == ""
+    assert destination("show me how to cook rice") == ""
+    assert destination("take me to") == ""
+    assert destination("") == ""
+    assert command("stop navigation") == 33
+    assert command("How far is it?") == 34
+}

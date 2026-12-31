@@ -48,6 +48,12 @@ body.live{cursor:none}body.menu{cursor:auto}
 .card canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.card .n{position:absolute;left:.4em;top:.4em;min-width:1.7em;text-align:center;padding:.1em .4em;border-radius:1em;background:#000;color:var(--mint);font-weight:600}
 .card .d{color:var(--soft);font-size:.9em}.card .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #guide{width:38vw;display:grid;gap:.7em;font-size:calc(var(--u)*.85);line-height:1.35;animation:in .2s}#guide small{color:var(--mint);font-size:.85em}#guide q{color:#fff;font-weight:600;font-size:1.5em;line-height:1.2;quotes:"\201C" "\201D"}:is(#memo,#strip):not([hidden])~#guide{display:none}
+/* The next turn, in the middle. Slim, so that it hides little, and fainter while the turn is still far away. */
+#nav{position:fixed;left:50%;top:50%;width:22vw;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:.15em;text-align:center;font-size:calc(var(--u)*.8);line-height:1.25;color:#fff;transition:opacity .4s;animation:in .2s;pointer-events:none}
+#nav.far{opacity:.6}#narrow{width:min(24vh,13vw);height:min(24vh,13vw);color:var(--mint);transition:transform .3s}#nav.far #narrow{transform:scale(.72)}#nav.near #narrow{transform:scale(1.12)}
+#narrow svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;display:block}#narrow i{display:block;width:100%;height:100%;background:center/contain no-repeat}#narrow i.mask{background:currentColor;-webkit-mask:var(--pic) center/contain no-repeat;mask:var(--pic) center/contain no-repeat}
+#ndist{font-size:2.1em;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}#nturn{font-weight:500}#nstreet,#ntrip{color:var(--soft);font-size:.85em}#nav.bad{color:var(--amber);opacity:1}#nav>:empty{display:none}
+body.nav #hud{width:32vw}body.nav :is(#memo,#guide){width:31vw}body.nav #guide{font-size:calc(var(--u)*.7)}body:not(.live) #nav,body.menu #nav,#strip:not([hidden])~#nav,#hud.off~#nav{visibility:hidden}
 h1,h2{font-weight:600;line-height:1.2}
 p{max-width:38rem;color:var(--soft)}a{color:var(--mint)}
 .row{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center}
@@ -94,6 +100,7 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <div id="strip" hidden></div>
 <div id="guide" hidden><small id="gstep"></small><div id="gtitle"></div><q id="gsay"></q><div class="row"><button id="gvoice" class="main">Turn on voice</button><button id="gnext">Next</button><button id="gskip" class="plain">Skip</button></div></div>
 <figure id="feed" class="off"><canvas id="live" width="320" height="240" role="img" aria-label="Live camera feed"></canvas><figcaption id="feedname"></figcaption></figure>
+<div id="nav" hidden><div id="narrow"></div><div id="ndist"></div><div id="nturn"></div><div id="nstreet"></div><div id="ntrip"></div></div>
 <section id="start">
 <div><svg class="logo" viewBox="48 164 416 184" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="28" stroke-linecap="round"><rect class="lit" x="62" y="178" width="172" height="156" rx="58" fill="currentColor"/><rect class="draw" pathLength="100" x="278" y="178" width="172" height="156" rx="58"/><path d="M234 236q22-20 44 0"/></g><path d="M106 238h72M106 274h44" stroke="#000" stroke-width="20" stroke-linecap="round"/></svg>
 <h1><span id="hello"></span>Glasses HUD</h1>
@@ -103,18 +110,18 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <div><ul class="try"><li><b>“Ask, what am I looking at?”</b>Claude answers about what you see</li><li><b>“Remember this”</b>Saves the picture, so you can ask about it later</li><li><b>“Menu”</b>Or tap the green dot</li></ul>
 <div class="small"><p>Black areas look see-through in the glasses. To open this like an app with no browser bars, use Chrome's menu and choose Add to Home screen.</p>
 <p>On an XREAL Beam Pro, the glasses camera, voice and Claude need the Android app: <a href="glasses-hud.apk">download it here</a>.</p>
-<p>Version 19</p></div></div>
+<p>Version 20</p></div></div>
 </section>
 <div id="menu" hidden role="dialog" aria-label="Menu">
 <header><button id="back" class="plain" hidden>Back</button><h2 id="mtitle">Menu</h2><button class="main" id="close">Done</button></header>
 <section data-p="home">
 <div class="tiles"><button class="tile" id="t-voice" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Voice<small id="s-voice"></small></span></button><button class="tile" id="t-camera"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="4"/><circle cx="12" cy="12.5" r="3.2"/></svg><span>Camera<small id="s-camera"></small></span></button><button class="tile" id="t-memories" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M4 17l5-5 4 4 3-3 4 4"/><circle cx="15.5" cy="8.5" r="1.2"/></svg><span>Memories<small id="s-memories"></small></span></button><button class="tile" id="t-settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span>Settings<small>Text, Claude, display</small></span></button></div>
-<div class="row"><button id="readit" hidden>Read text</button><button id="what" hidden>What is this?</button><button id="clear">Clear text</button><button id="hide">Hide display</button><button id="quit" hidden>Close app</button></div>
+<div class="row"><button id="readit" hidden>Read text</button><button id="what" hidden>What is this?</button><button id="clear">Clear text</button><button id="t-nav" hidden>Navigation</button><button id="navend" hidden>Stop navigation</button><button id="hide">Hide display</button><button id="quit" hidden>Close app</button></div>
 </section>
 <section data-p="voice" hidden class="two"><div>
 <button class="sw" id="voice" aria-pressed="false" hidden><span>Voice commands<small>Listen for commands and questions</small></span><i></i></button><button class="sw" id="speak" aria-pressed="false" hidden><span>Speak answers<small>Read the short answer aloud</small></span><i></i></button><button class="sw" id="talk" aria-pressed="false" hidden><span>Conversation<small>Reply for 20 seconds after an answer. Each reply sends a picture too</small></span><i></i></button><button class="sw" id="free" aria-pressed="false" hidden><span>Answer without "Ask"<small>Everything said near you that is not a command goes to Claude with a picture</small></span><i></i></button><button class="sw" id="sounds" aria-pressed="false"><span>Soft sounds<small>When you are heard, and when something is saved</small></span><i></i></button>
 <p class="fine" id="vstate"></p><p class="fine" id="where"></p><p class="fine" id="heard"></p></div>
-<div id="says"><dl id="askhint" hidden><dt>Claude</dt><dd>Ask, then any question. Read. Repeat. Read the rest. Thank you. New conversation.</dd><dt>Memories</dt><dd>Remember this. Where did I... Show my memories. Forget that.</dd></dl><dl><dt>Text</dt><dd>Scroll down. Scroll up. Top. Bottom. Bigger. Smaller. Clear.</dd><dt>Camera</dt><dd>Show camera. Hide camera. Camera on. Camera off. Reconnect. Turn picture.</dd><dt>App</dt><dd>Menu. Close. Hide display. Show display. Sound on. Sound off. Stop listening. Close app.</dd></dl><p class="fine">Say each one on its own. Read, Ask and a tap each send one picture to Claude over the internet.</p></div>
+<div id="says"><dl id="askhint" hidden><dt>Claude</dt><dd>Ask, then any question. Read. Repeat. Read the rest. Thank you. New conversation.</dd><dt>Memories</dt><dd>Remember this. Where did I... Show my memories. Forget that.</dd></dl><dl><dt>Navigation</dt><dd>Show me how to get to... Next turn. Stop navigation.</dd><dt>Text</dt><dd>Scroll down. Scroll up. Top. Bottom. Bigger. Smaller. Clear.</dd><dt>Camera</dt><dd>Show camera. Hide camera. Camera on. Camera off. Reconnect. Turn picture.</dd><dt>App</dt><dd>Menu. Close. Hide display. Show display. Sound on. Sound off. Stop listening. Close app.</dd></dl><p class="fine">Say each one on its own. Read, Ask and a tap each send one picture to Claude over the internet.</p></div>
 </section>
 <section data-p="camera" hidden class="two"><div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><div class="row"><button id="power">Camera off</button><button id="redo">Reconnect</button></div><div id="info"></div></div>
 <div><label>Show the camera picture<select id="fmode"><option value="moment">Briefly, when one is taken</option><option value="always">Always</option><option value="off">Never</option></select></label>
@@ -124,6 +131,11 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <button class="sw" id="better" aria-pressed="false"><span>Clean up picture<small>Less grain and sharper edges</small></span><i></i></button><button id="find">Check for Xreal Eye</button><div id="found" aria-live="assertive"></div></div>
 </section>
 <section data-p="memories" hidden><div id="album"></div><p id="noalbum">Nothing saved yet. Look at something and say Remember this.</p><div class="row" id="memrow"><button id="wipe" class="danger">Delete all memories</button><p class="fine" id="memsaid" role="status"></p></div></section>
+<section data-p="nav" hidden class="two"><div><p>Say <b>Show me how to get to</b> and a place. Google Maps finds the way, and the next turn shows here.</p>
+<p id="nmaps"></p><button id="nturns">1. Allow turns from Google Maps</button><p class="fine">Android calls this Notification access and lists Glasses HUD turns. It covers all notifications, but the app reads only those from Google Maps.</p>
+<button id="nback">2. Allow coming back by itself</button><p class="fine">Android calls this Display over other apps. Without it, you switch back from Google Maps yourself.</p></div>
+<div><p class="fine">If Android says Restricted setting: open App info below, tap the three dots at the top, choose Allow restricted settings, then try again.</p><button id="ninfo">App info</button>
+<h2 style="font-size:1em">What Google Maps last sent</h2><p class="fine" id="nseen"></p></div></section>
 <section data-p="settings" hidden class="two"><div>
 <div class="row"><button id="smaller" aria-label="Smaller text">Text -</button><button id="bigger" aria-label="Bigger text">Text +</button><span id="sizenow"></span></div>
 <button class="sw" id="keep" aria-pressed="false"><span>Keep answers on screen<small>Otherwise they fade after you have had time to read</small></span><i></i></button>
@@ -181,7 +193,7 @@ function show(t,who,you){if(you){clearTimeout(flashAt);flash="";words=""}asked=(
 // Resting: once there has been time to read, everything but the dot and the clock fades away.
 let touched=0,awakeAt=0;const touch=()=>{touched=performance.now()};
 function awake(ms){document.body.classList.add("awake");clearTimeout(awakeAt);awakeAt=setTimeout(()=>document.body.classList.remove("awake"),ms||5000)}
-function rest1(){const n=shows,go=[$("read"),$("memo"),$("strip")].filter(e=>!e.hidden),end=()=>{if(n!==shows)return;doomed=0;hideMemo();show("")};if(still){end();return}
+function rest1(){going="";const n=shows,go=[$("read"),$("memo"),$("strip")].filter(e=>!e.hidden),end=()=>{if(n!==shows)return;doomed=0;hideMemo();show("")};if(still){end();return}
  Promise.all(go.map(e=>e.animate([{opacity:1},{opacity:0}],{duration:400,fill:"forwards"}).finished)).then(end).catch(()=>{}).finally(()=>go.forEach(e=>e.getAnimations().forEach(a=>a.fill!=="none"&&a.cancel())))}
 const readTime=()=>Math.min(180,14+shown.split(/\s+/).length*.45)*1000;
 setInterval(()=>{if(!live||menu||set.keep||!shown||asking||speaking||turnEnds||wantAsk>performance.now()||failed||words||flash||document.hidden)return;if(performance.now()-touched>readTime()){touch();rest1()}},1000);
@@ -326,14 +338,14 @@ function relevel(){const t=[...thumb()].sort((a,b)=>a-b),lo=Math.min(t[15]/255,.
 function feed(){const ok=stream&&v.videoWidth,on=live&&!menu&&$("memo").hidden&&$("strip").hidden&&$("guide").hidden&&set.feedMode!=="off"&&(set.feedMode==="always"||performance.now()<peekEnds)&&(ok||note)&&!$("hud").classList.contains("off");$("feed").classList.toggle("off",!on);
  if(!on||document.hidden)return;$("live").hidden=!ok;if($("feedname").textContent!==note)$("feedname").textContent=note;
  const now=performance.now();if(!ok||v.currentTime===seen)return;seen=v.currentTime;count++;if(now-rateAt>2000){rate=count*1000/(now-rateAt);count=0;rateAt=now}
- const rot=+set.rot,side=rot%180!==0,vw=side?v.videoHeight:v.videoWidth,vh=side?v.videoWidth:v.videoHeight,[a,b]=FEED[set.feedSize]||FEED.medium,k=Math.min(innerWidth*a/100/vw,innerHeight*b/100/vh),dpr=Math.min(devicePixelRatio||1,3),L=$("live"),w=Math.round(vw*k*dpr),h=Math.round(vh*k*dpr);
+ const rot=+set.rot,side=rot%180!==0,vw=side?v.videoHeight:v.videoWidth,vh=side?v.videoWidth:v.videoHeight,[a,b]=FEED[set.feedSize]||FEED.medium,k=Math.min(innerWidth*(nav?Math.min(a,28):a)/100/vw,innerHeight*b/100/vh),dpr=Math.min(devicePixelRatio||1,3),L=$("live"),w=Math.round(vw*k*dpr),h=Math.round(vh*k*dpr);
  if(L.width!==w||L.height!==h){L.width=w;L.height=h;L.style.width=vw*k+"px"}
  if(gpu===undefined){try{gpu=makeGpu(L)}catch(e){gpu=null;log.push("Clean-up unavailable: "+e.message)}if(gpu){L.addEventListener("webglcontextlost",e=>{e.preventDefault();gpu={draw(){}}});L.addEventListener("webglcontextrestored",()=>{gpu=makeGpu(L)})}}
  if(set.better&&now-levelAt>400){levelAt=now;relevel()}
  if(gpu)gpu.draw(rot,set.better);else{const x=L.getContext("2d");if(x){const[c]=grab(rot,Math.max(w,h));x.imageSmoothingQuality="high";x.filter=set.better?"contrast(1.15) saturate(1.1)":"none";x.drawImage(c,0,0,w,h)}}}
 setInterval(feed,33);
-let page="home";const TITLES={home:"Menu",voice:"Voice",camera:"Camera",memories:"Memories",settings:"Settings"};
-function openPage(p){page=p;for(const e of $("menu").querySelectorAll("section"))e.hidden=e.dataset.p!==p;$("mtitle").textContent=TITLES[p];$("back").hidden=p==="home";$("menu").scrollTop=0;if(p!=="camera"){checking=false;$("found").textContent=""}clearInterval(looker);if(p==="camera"){looker=setInterval(preview,200);preview()}if(p==="memories")album();
+let page="home";const TITLES={home:"Menu",voice:"Voice",camera:"Camera",memories:"Memories",settings:"Settings",nav:"Navigation"};
+function openPage(p){page=p;for(const e of $("menu").querySelectorAll("section"))e.hidden=e.dataset.p!==p;$("mtitle").textContent=TITLES[p]||"";$("back").hidden=p==="home";$("menu").scrollTop=0;if(p!=="camera"){checking=false;$("found").textContent=""}clearInterval(looker);if(p==="camera"){looker=setInterval(preview,200);preview()}if(p==="memories")album();if(p==="nav")navPage();$("navend").hidden=!nav;
  if(canRemember){const n=memories().length;$("s-memories").textContent=n?n+" saved":"None yet"}camLabel()}
 function openMenu(on){menu=on;$("menu").hidden=!on;document.body.classList.toggle("menu",on);
  if(on){$("rot").value=set.rot;$("fsize").value=set.feedSize;$("fmode").value=set.feedMode;$("model").value=set.model;openPage("home");$("close").focus()}else{checking=false;$("found").textContent="";clearInterval(looker);touch();fit();$("open").blur()}}
@@ -427,13 +439,50 @@ function heardMemory(list,c){if(!canRemember)return false;const first=list[0]||"
 $("t-memories").hidden=!canRemember;
 let wipeAt=0;$("wipe").onclick=()=>{const n=memories().length;if(performance.now()-wipeAt<6000&&wipeAt){wipeAt=0;hideMemo();HUDNative.memoryClear();small.clear();$("wipe").textContent="Delete all memories";album();$("memsaid").textContent=memories().length?"They could not all be deleted.":"All memories deleted.";return}
  wipeAt=performance.now();$("wipe").textContent="Tap again to delete all "+n;setTimeout(()=>{wipeAt=0;$("wipe").textContent="Delete all memories"},6000)};
+// Navigation. Google Maps works out the way and guides behind this display. The Android app passes on its turns.
+const canNav=!!window.HUDNative?.navGo;let setup=false,nav=null,navKey="",navNear="",navAt=0,going="",goingAt=0,navGone=0,navWait=0;$("t-nav").hidden=!canNav;$("t-nav").onclick=()=>openPage("nav");
+const navReady=()=>{try{return JSON.parse(HUDNative.navReady())}catch{return{}}};
+function navPage(){const n=navReady();$("nmaps").textContent=n.maps?"":"Google Maps is not installed on this device.";$("nturns").textContent=n.turns?"1. Turns from Google Maps: allowed":"1. Allow turns from Google Maps";$("nturns").className=n.turns?"":"main";$("nback").textContent=n.back?"2. Coming back by itself: allowed":"2. Allow coming back by itself";$("nback").className=n.turns&&!n.back?"main":"";$("nseen").textContent=HUDNative.navSeen()||"Nothing yet. Start a route first."}
+$("nturns").onclick=()=>HUDNative.navAllow("turns");$("nback").onclick=()=>HUDNative.navAllow("back");$("ninfo").onclick=()=>HUDNative.navAllow("app");$("navend").onclick=()=>{openMenu(false);navEnd("")};
+const LEAN={straight:0,"slight-right":40,right:90,"sharp-right":135,"slight-left":-40,left:-90,"sharp-left":-135};
+function arrow(t){const N=$("narrow"),id=t.icon?t.icon.length+t.icon.slice(-60):t.kind;if(N.dataset.id===id)return;N.dataset.id=id;N.textContent="";
+ if(t.unsure)return;if(t.icon){const i=document.createElement("i"),u='url("data:image/png;base64,'+t.icon+'")';if(t.mask){i.className="mask";i.style.setProperty("--pic",u)}else i.style.backgroundImage=u;N.append(i);return}
+ const d=t.kind==="back"?"M34 86V40a17 17 0 0 1 34 0v30M54 56l14 14 14-14":t.kind==="arrive"?"M50 88C30 62 24 52 24 38a26 26 0 0 1 52 0c0 14-6 24-26 50zM50 38h.1":t.kind in LEAN?"M50 86V16M24 42l26-26 26 26":"";
+ if(d)N.innerHTML='<svg viewBox="0 0 100 100"><path d="'+d+'"'+(LEAN[t.kind]?' transform="rotate('+LEAN[t.kind]+' 50 50)"':"")+"/></svg>"}
+const spoken=t=>[t.turn,t.street].filter(Boolean).join(" ").replace(/\bJln\b\.?/g,"Jalan"),far=t=>t.distance.replace(/ m$/," meters").replace(/ km$/," kilometers");
+const freeToSpeak=()=>set.speak&&!asking&&!speaking&&performance.now()>=turnEnds;
+window.hudTurn=t=>{clearTimeout(navGone);clearTimeout(navWait);const first=!nav;nav=t;if(first){document.body.classList.add("nav");if(/^Opening Google Maps/.test(shown))show("");if(live)fit()}$("nav").hidden=false;arrow(t);
+ $("ndist").textContent=t.distance;$("nturn").textContent=t.turn;$("nstreet").textContent=t.street;$("ntrip").textContent=t.trip;$("nav").setAttribute("aria-label",spoken(t));
+ const key=t.kind+"|"+t.turn+"|"+t.street,fresh=key!==navKey;if(fresh){navKey=key;navNear="";navAt=performance.now()}
+ const close=t.meters>=0&&t.meters<=40;navLook();if(!live||t.unsure||!t.turn||document.hidden)return;
+ if(fresh&&freeToSpeak()){if(close)navNear=key;say((t.distance?"In "+far(t)+", ":"")+spoken(t))}else if(close&&navNear!==key&&freeToSpeak()){navNear=key;say("In "+far(t)+", "+spoken(t))}};
+function navLook(){if(!nav)return;const m=nav.meters,near=m>=0&&m<=40,c=nav.unsure?"bad":near?"near":(m>60||m<0)&&performance.now()-navAt>9000?"far":"";if($("nav").className!==c)$("nav").className=c}
+setInterval(navLook,1000);
+// Maps replaces its notification now and then, so a short gap is not the end.
+window.hudTurnEnd=lost=>{clearTimeout(navGone);if(!nav)return;navGone=setTimeout(()=>{const there=nav?.kind==="arrive";navClear();if(!live)return;const t=lost?"Navigation lost. Google Maps may still be guiding you.":there?"You have arrived.":"Navigation ended.";show(t,"Navigation");speakUp(t)},lost?1500:4000);if(lost){$("nav").hidden=true}};
+function navClear(){clearTimeout(navGone);clearTimeout(navWait);nav=null;navKey="";$("nav").hidden=true;$("narrow").textContent="";$("narrow").dataset.id="";document.body.classList.remove("nav");if(live)fit()}
+function navEnd(heard){const on=!!nav,done=HUDNative.navStop();navClear();going="";show(done?"Navigation stopped.":on?"The arrow is off, but Google Maps may still be running. Stop it there too.":"Navigation is not running.","Navigation",heard);speakUp(done?"Navigation stopped.":on?"Stop it in Google Maps too.":"Navigation is not running.")}
+window.hudNavTrouble=t=>{going="";clearTimeout(navWait);show(t,"Navigation");speakUp(t)};
+// Back from Google Maps or from Android's settings, with no turn received.
+window.hudNavBack=()=>{if(nav&&!nav.done)navClear();if(menu&&page==="nav")navPage()};
+function navAsk(place,heard){shush();endTurn();owner++;asking=0;hideMemo();place=place.replace(/[\s,.?!]+$/,"").slice(0,200);const n=navReady();
+ if(!n.maps){show("Google Maps is not installed on this device.","Navigation",heard);return}
+ if(!n.turns){show("One setup step first. Allow turns from Google Maps, then ask again.","Navigation",heard);speakUp("One setup step first.");openMenu(true);openPage("nav");setup=true;return}
+ going=place;goingAt=performance.now();show("Walk to "+place+"?\n\nSay Yes or No.","Navigation",heard);speakUp("Walk to "+place+"?")}
+function navGo(heard){const place=going;going="";navClear();show("Opening Google Maps...\n\n"+(navReady().back?"This display comes back when the route is ready.":"Come back here when the route has started."),"Navigation",heard);setTimeout(()=>HUDNative.navGo(place),500);
+ navWait=setTimeout(()=>{if(!nav&&live)show("No turn from Google Maps yet.\n\nCheck that it found the place and started. The menu, under Navigation, shows what it sent.","Navigation")},60000)}
+// Returns true if the phrase was about the way and has been dealt with.
+function heardNav(list,c){if(!canNav)return false;const first=list[0]||"",clean=first.toLowerCase().replace(/[^\p{L}\p{N} ]/gu,"").trim();
+ if(going&&performance.now()-goingAt<45000){if(/^(yes|yeah|yep|yes please|correct|go|lets go|ok|okay|start)$/.test(clean)){navGo(first);return true}if(/^(no|nope|no thanks|cancel|wrong)$/.test(clean)||c===29){going="";show("Say it again with the full name or the street.","Navigation",first);speakUp("Say it again with the full name.");return true}}
+ if(c===33){navEnd(first);return true}if(c===34){if(nav){const t=(nav.distance?"In "+far(nav)+", ":"")+spoken(nav)+(nav.trip?". "+nav.trip:"");show(t,"Navigation",first);speakUp(t)}else{show("Navigation is not running. Say Show me how to get to, and a place.","Navigation",first);speakUp("Navigation is not running.")}return true}
+ if(c)return false;for(const t of list){const p=viaBlood(B.hud_destination,t);if(p){navAsk(p,t);return true}}return false}
 window.hudKey=t=>{$("keysaid").textContent=t;ready()};
 // Voice: the Android app listens and sends the phrases it may have heard, best guess first.
 let missedAt=0;const canHear=!!window.HUDNative?.listen;$("voice").hidden=$("t-voice").hidden=!canHear;
 function voice(on){if(!canHear)return;set.voice=on;save();if(!on){hearing=false;words=""}HUDNative.listen(on);camLabel();if(step)guide(step)}
 // Words appear while they are spoken, but only if they are meant for the app, so that talk nearby does not fill the display.
 window.hudHearing=t=>{t=(t||"").trim().slice(0,140);if(!live||menu||speaking||!t)return;const b=enc.encode(t);
- const mine=words||performance.now()<Math.max(wantAsk,turnEnds)||set.free||withMem(b.length,p=>{mem(p,b.length).set(b);return B.hud_command(p,b.length)>>>0})||(canAsk&&viaBlood(B.hud_question,t))||(canRemember&&(viaBlood(B.hud_memory_note,t)||recalls(t)===2));if(!mine)return;
+ const mine=words||performance.now()<Math.max(wantAsk,turnEnds)||set.free||withMem(b.length,p=>{mem(p,b.length).set(b);return B.hud_command(p,b.length)>>>0})||(canAsk&&viaBlood(B.hud_question,t))||(canNav&&viaBlood(B.hud_destination,t))||(canRemember&&(viaBlood(B.hud_memory_note,t)||recalls(t)===2));if(!mine)return;
  words=t;showHud();said();clearTimeout(wordsAt);wordsAt=setTimeout(()=>{words="";said()},3500)};
 function hushWords(){clearTimeout(wordsAt);if(words){words="";said()}}
 window.hudListening=(on,local)=>{hearing=on&&set.voice;if(!set.voice)turnEnds=0;if(on)$("where").textContent=local?"Speech is recognized on this device.":"Speech goes through this device's speech service, which may send audio over the internet.";camLabel()};
@@ -441,7 +490,7 @@ window.hudVoiceStatus=t=>{$("vstate").textContent="Voice: "+t};
 window.hudVoiceStopped=why=>{set.voice=false;hearing=false;save();camLabel();show(why);$("heard").textContent=why};
 window.hudHeard=list=>{clearTimeout(wordsAt);const had=words;words="";let c=0,heard=list[0]||"";if(step&&/^\W*(next|skip|got it)\W*$/i.test(heard)){guide(/skip/i.test(heard)?9:step+1);if(had)said();return}
  for(const t of list){const b=enc.encode(t).slice(0,400);c=withMem(b.length,p=>{mem(p,b.length).set(b);return B.hud_command(p,b.length)>>>0});if(c){heard=t;break}}
- if(live&&heardMemory(list,c)){ripple();if(had)said();clearTimeout(missedAt);missed="";wantAsk=0;$("heard").textContent="Last heard: "+heard;if(menu)openMenu(false);showHud();camLabel();return}
+ if(live&&(heardNav(list,c)||heardMemory(list,c))){ripple();if(had)said();clearTimeout(missedAt);missed="";wantAsk=0;$("heard").textContent="Last heard: "+heard;if(menu&&!setup)openMenu(false);setup=false;showHud();camLabel();return}
  let q="";if(canAsk&&!c){for(const t of list){const b=enc.encode(t).slice(0,2000);q=withMem(b.length,p=>withMem(2048,o=>{mem(p,b.length).set(b);return dec.decode(mem(o,B.hud_question(p,b.length,o,2048)>>>0).slice())}));if(q){heard=t;break}}
   if(!q&&(performance.now()<wantAsk||performance.now()<turnEnds||(set.free&&/\S\s+\S/.test(heard))))q=heard}
  $("heard").textContent="Last heard: "+heard+(c||q?"":" (not a command)");if(live&&q){ripple();chime("heard");if(step===1)guideDone();clearTimeout(missedAt);missed="";camLabel();if(menu)openMenu(false);showHud();if(q==="?"){wantAsk=performance.now()+10000;show("What would you like to know?","Claude",heard)}else{wantAsk=0;ask(q)}return}

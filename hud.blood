@@ -90,6 +90,8 @@ pub fn command(raw: str) -> u32 {
         "new conversation" | "new chat" | "start over" | "forget this conversation" | "change the subject" => 30
         "show my memories" | "show memories" | "my memories" | "memories" | "list memories" | "list my memories" | "open memories" | "open my memories" => 31
         "forget that" | "forget this" | "delete that" | "delete this" | "delete that memory" | "delete this memory" | "forget that memory" | "forget the last one" | "delete the last one" | "delete the last memory" => 32
+        "stop navigation" | "stop navigating" | "end navigation" | "cancel navigation" | "exit navigation" | "stop directions" | "stop the directions" | "stop showing the way" => 33
+        "how far" | "how far is it" | "how far now" | "next turn" | "whats next" | "what s next" | "which way" | "which way now" | "where do i go" | "where do i turn" => 34
         _ => 0
     }
 }
@@ -170,6 +172,45 @@ pub fn memory_note(raw: str) -> str {
     raw[at..n].trim().clone()
 }
 
+/// Finds the place in a request for the way: "show me how to get to KLCC" gives "KLCC", and other talk gives "".
+pub fn destination(raw: str) -> str {
+    let n = raw.len()
+    let at: u64 = 0
+    let opening = true
+    while opening {
+        let word = word_at(raw, at)
+        let start = at
+        while start < n && !is_word(raw.byte(start)) { start += 1 }
+        opening = word == "hey" || word == "ok" || word == "okay" || word == "glasses" || word == "please" || word == "claude" || word == "ask" || word == "can" || word == "could" || word == "you"
+        if opening { at = start + word.len() } else { at = start }
+    }
+    let rest = plain(raw[at..n])
+    let words = lead(rest)
+    if words == 0 { return "" }
+    for i in 0..words {
+        while at < n && !is_word(raw.byte(at)) { at += 1 }
+        while at < n && is_word(raw.byte(at)) { at += 1 }
+    }
+    while at < n && !is_word(raw.byte(at)) { at += 1 }
+    let end = n
+    while end > at && !is_word(raw.byte(end - 1)) { end -= 1 }
+    let place = raw[at..end].trim().clone()
+    let p = plain(place)
+    if p.starts_with("know ") || p == "sleep" || p == "it" || p == "that" || p == "there" || p == "this" || p == "work out" { return "" }
+    if p.ends_with(" please") && end >= at + 7 { return raw[at..end - 7].trim().clone() }
+    place
+}
+
+/// How many words come before the place, or 0 if this does not ask for the way.
+priv fn lead(s: str) -> u64 {
+    if s.starts_with("show me how to get to ") || s.starts_with("show me how to go to ") || s.starts_with("tell me how to get to ") || s.starts_with("tell me how to go to ") { return 6 }
+    if s.starts_with("show me the way to ") || s.starts_with("how do i get to ") || s.starts_with("how do i go to ") || s.starts_with("how can i get to ") || s.starts_with("how can i go to ") || s.starts_with("how do we get to ") { return 5 }
+    if s.starts_with("show me directions to ") || s.starts_with("give me directions to ") || s.starts_with("get me directions to ") || s.starts_with("how to get to ") || s.starts_with("how to go to ") { return 4 }
+    if s.starts_with("take me to ") || s.starts_with("bring me to ") || s.starts_with("guide me to ") || s.starts_with("walk me to ") || s.starts_with("get me to ") || s.starts_with("lead me to ") || s.starts_with("get directions to ") || s.starts_with("start navigation to ") { return 3 }
+    if s.starts_with("navigate to ") || s.starts_with("directions to ") || s.starts_with("navigation to ") { return 2 }
+    0
+}
+
 /// How far a phrase asks about something saved: 0 not at all, 1 perhaps, 2 clearly.
 pub fn recall(raw: str) -> u32 {
     let s = plain(raw)
@@ -201,6 +242,9 @@ pub fn hud_question(raw: [u8], mut out: [u8]) -> u32 { emit(question(std.text.fr
 @export("hud_memory_note")
 pub fn hud_memory_note(raw: [u8], mut out: [u8]) -> u32 { emit(memory_note(std.text.from_utf8_slice(raw) ?? ""), mut out) }
 
+@export("hud_destination")
+pub fn hud_destination(raw: [u8], mut out: [u8]) -> u32 { emit(destination(std.text.from_utf8_slice(raw) ?? ""), mut out) }
+
 @export("hud_recall")
 pub fn hud_recall(raw: [u8]) -> u32 { recall(std.text.from_utf8_slice(raw) ?? "") }
 
@@ -213,7 +257,7 @@ pub fn root(flag: u32) -> u32 {
     if flag == 0x4855_4400 {
         let a: [u8; 4] = [0, 0, 0, 0]
         let b: [u8; 4] = [0, 0, 0, 0]
-        return hud_clock(0, mut a) + hud_command(b) + hud_recall(b) + hud_memory_note(b, mut a) + hud_question(b, mut a)
+        return hud_clock(0, mut a) + hud_command(b) + hud_recall(b) + hud_memory_note(b, mut a) + hud_destination(b, mut a) + hud_question(b, mut a)
     }
     1
 }

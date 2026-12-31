@@ -2,11 +2,14 @@ package com.glasseshud;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraManager;
+import android.net.Uri;
 import android.os.*;
+import android.provider.Settings;
 import android.view.*;
 import android.webkit.*;
 import android.widget.FrameLayout;
@@ -29,6 +32,18 @@ public final class MainActivity extends Activity {
     private Speaker speaker;
     private Memories memories;
     private ImageView opening;
+    private long comeBack;
+    private final Turns.Page turns = new Turns.Page() {
+        public void turn(final String json) { main.post(new Runnable() { public void run() {
+            js("window.hudTurn&&hudTurn(" + json.replace("\u2028", " ").replace("\u2029", " ") + ")");
+            // Google Maps has the route. A moment later this display comes back in front, and Maps keeps guiding behind it.
+            if (paused && comeBack > SystemClock.elapsedRealtime()) { comeBack = 0; main.postDelayed(front, 1500); }
+        } }); }
+        public void ended(final boolean lost) { main.post(new Runnable() { public void run() { js("window.hudTurnEnd&&hudTurnEnd(" + lost + ")"); } }); }
+    };
+    private final Runnable front = new Runnable() { public void run() {
+        try { startActivity(new Intent(MainActivity.this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP)); } catch (RuntimeException ignored) { }
+    } };
     private KeyBox keys;
     private boolean paused, watching;
     private android.hardware.display.DisplayManager screens;
@@ -67,6 +82,7 @@ public final class MainActivity extends Activity {
             @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t) { eye.gone(t); return false; }
             @Override public void onSurfaceTextureUpdated(SurfaceTexture t) { eye.newFrame(); }
         });
+        Turns.page = turns;
         keys = new KeyBox(this);
         memories = new Memories(new File(getFilesDir(), "memories"));
         voice = new Voice(this, main, new Voice.Page() {
@@ -151,6 +167,28 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void quit() { main.post(new Runnable() { public void run() { speaker.stop(); voice.stop(); eye.close(); finishAndRemoveTask(); } }); }
         /** Speaks the text, or stops speaking if it is empty. */
         @JavascriptInterface public void say(final String text) { main.post(new Runnable() { public void run() { speaker.say(text); } }); }
+        @JavascriptInterface public String navReady() {
+            String on = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+            return "{\"maps\":" + (getPackageManager().getLaunchIntentForPackage(Turns.MAPS) != null) + ",\"turns\":" + (on != null && on.contains(getPackageName() + "/")) + ",\"back\":" + Settings.canDrawOverlays(MainActivity.this) + "}";
+        }
+        @JavascriptInterface public void navAllow(final String what) {
+            main.post(new Runnable() { public void run() {
+                Uri me = Uri.parse("package:" + getPackageName());
+                Intent i = what.equals("turns") ? new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+                    : what.equals("back") ? new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, me) : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me);
+                try { startActivity(i); } catch (RuntimeException e) { js("hudNavTrouble('Android did not open that setting. Look for it in the Settings app.')"); }
+            } });
+        }
+        @JavascriptInterface public void navGo(final String place) {
+            main.post(new Runnable() { public void run() {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(place) + "&mode=w")).setPackage(Turns.MAPS));
+                    comeBack = SystemClock.elapsedRealtime() + 120000;
+                } catch (RuntimeException e) { js("hudNavTrouble('Google Maps did not open.')"); }
+            } });
+        }
+        @JavascriptInterface public boolean navStop() { return Turns.stop(); }
+        @JavascriptInterface public String navSeen() { return Turns.seen; }
         @JavascriptInterface public void chime(String kind) { Chime.play(kind); }
         @JavascriptInterface public int memoryAdd(String note, String jpeg) {
             byte[] picture = null;
@@ -249,9 +287,13 @@ public final class MainActivity extends Activity {
         if (paused && web != null) { web.onResume(); js("window.hudCameraLost&&hudCameraLost();window.hudCamerasChanged&&hudCamerasChanged()"); }
         voice.resume();
         paused = false;
+        String t = Turns.latest;
+        if (t != null) turns.turn(t); else js("window.hudNavBack&&hudNavBack()");
     }
 
     @Override protected void onDestroy() {
+        if (Turns.page == turns) Turns.page = null;
+        main.removeCallbacks(front);
         if (watch != null) cameras.unregisterAvailabilityCallback(watch);
         if (watching) { screens.unregisterDisplayListener(screenWatch); unregisterReceiver(usbWatch); }
         speaker.shutdown();
