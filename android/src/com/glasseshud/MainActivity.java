@@ -124,6 +124,8 @@ public final class MainActivity extends Activity {
 
     final class Bridge {
         @JavascriptInterface public String cameras() { return eye.list(cameras); }
+        // onDestroy then lets go of the camera and the microphone.
+        @JavascriptInterface public void quit() { main.post(new Runnable() { public void run() { voice.stop(); eye.close(); finishAndRemoveTask(); } }); }
         @JavascriptInterface public boolean hasKey() { return keys.has(); }
         @JavascriptInterface public void enterKey() { main.post(new Runnable() { public void run() { keyDialog(); } }); }
         @JavascriptInterface public void ask(final int request, final String model, final String question, final String earlier, final String jpeg) {

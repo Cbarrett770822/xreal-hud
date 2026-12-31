@@ -75,6 +75,7 @@ pub fn command(raw: str) -> u32 {
         "camera on" | "turn on camera" | "turn on the camera" | "turn the camera on" => 15
         "reconnect" | "reconnect camera" | "reconnect the camera" | "find camera" => 16
         "turn picture" | "turn the picture" | "rotate" | "rotate picture" | "rotate the picture" => 17
+        "close app" | "close the app" | "close this app" | "exit" | "exit app" | "exit the app" | "quit" | "quit app" | "quit the app" => 18
         _ => 0
     }
 }

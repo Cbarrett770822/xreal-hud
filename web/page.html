@@ -54,11 +54,11 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <dl><dt>Tap</dt><dd>Claude reads the text in front of you</dd><dt>Say</dt><dd>Ask, then any question</dd><dt>Menu</dt><dd>Voice, camera, picture angle, text size</dd></dl>
 <p>Black areas look see-through in the glasses. To open this like an app with no browser bars, use Chrome's menu and choose Add to Home screen.</p>
 <p>On an XREAL Beam Pro, the glasses camera needs the Android app: <a href="glasses-hud.apk">download it here</a>.</p>
-<p>Version 14</p>
+<p>Version 15</p>
 </section>
 <section id="menu" hidden aria-label="Menu">
 <div>
-<div class="row"><button class="main" id="close">Done</button><button id="clear">Clear text</button><button id="feedbtn" aria-pressed="true">Show feed</button><button id="better" aria-pressed="true">Clean up picture</button><button id="voice" aria-pressed="false" hidden>Voice commands</button><button id="free" aria-pressed="false" hidden>Answer without "Ask"</button><button id="hide">Hide display</button></div>
+<div class="row"><button class="main" id="close">Done</button><button id="clear">Clear text</button><button id="feedbtn" aria-pressed="true">Show feed</button><button id="better" aria-pressed="true">Clean up picture</button><button id="voice" aria-pressed="false" hidden>Voice commands</button><button id="free" aria-pressed="false" hidden>Answer without "Ask"</button><button id="hide">Hide display</button><button id="quit" hidden>Close app</button></div>
 <div class="row" id="llm" hidden><button id="readit">Read text</button><button id="what">Ask Claude: what is this?</button><button id="key">Claude API key</button><select id="model" aria-label="Claude model"><option value="claude-sonnet-5-6">Sonnet 5.6, better answers</option><option value="claude-haiku-5-5">Haiku 5.5, cheaper</option></select></div>
 <p id="keysaid" role="status"></p>
 <div class="row"><button id="smaller" aria-label="Smaller text">Text -</button><button id="bigger" aria-label="Bigger text">Text +</button><button id="full">Full screen</button><button id="power">Camera off</button></div>
@@ -66,7 +66,7 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <label>Feed size<select id="fsize"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
 <label>Picture angle<select id="rot"><option value="0">As it is</option><option value="90">Turn 90 right</option><option value="180">Upside down</option><option value="270">Turn 90 left</option></select></label>
 </div>
-<div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><button id="redo">Reconnect camera</button><button id="find">Check for Xreal Eye</button><div id="found" aria-live="assertive"></div><div id="says" hidden><p>Say one of these on its own:</p><p>Read. Clear. Bigger. Smaller. Show camera. Hide camera. Hide display. Show display. Turn picture. Menu. Close. Camera off. Camera on. Reconnect. Stop listening.</p><p id="askhint" hidden>Or say Ask, then any question. With Answer without Ask switched on, everything you or people near you say that is not a command goes to Claude with a picture. Read, Ask and a tap each send one picture to Claude over the internet.</p><p id="vstate"></p><p id="where"></p><p id="heard"></p></div><div id="info"></div></div>
+<div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><button id="redo">Reconnect camera</button><button id="find">Check for Xreal Eye</button><div id="found" aria-live="assertive"></div><div id="says" hidden><p>Say one of these on its own:</p><p>Read. Clear. Bigger. Smaller. Show camera. Hide camera. Hide display. Show display. Turn picture. Menu. Close. Camera off. Camera on. Reconnect. Stop listening. Close app.</p><p id="askhint" hidden>Or say Ask, then any question. With Answer without Ask switched on, everything you or people near you say that is not a command goes to Claude with a picture. Read, Ask and a tap each send one picture to Claude over the internet.</p><p id="vstate"></p><p id="where"></p><p id="heard"></p></div><div id="info"></div></div>
 </section>
 <video id="v" muted playsinline></video>
 <script>
@@ -252,7 +252,7 @@ window.hudHeard=list=>{let c=0,heard=list[0]||"";for(const t of list){const b=en
  clearTimeout(missedAt);missed=c||!live?"":heard.slice(0,48)+(canAsk&&/^\W*(what|who|where|when|why|how|which|is|are|can|could|does|do|will|translate|tell|explain|describe)\b/i.test(heard)?"\nSay \"Ask\" first to send this to Claude.":"");camLabel();if(missed)missedAt=setTimeout(()=>{missed="";camLabel()},4500);
  if(!c||!live)return;wantAsk=0;
  const shut=()=>{if(menu)openMenu(false)},wantFeed=on=>{set.feed=on;save();shut()};
- ({1:()=>{shut();showHud();read(heard)},2:clearText,3:()=>{showHud();if(!menu)openMenu(true)},4:shut,5:()=>{showHud();wantFeed(true)},6:()=>wantFeed(false),7:()=>resize(.2),8:()=>resize(-.2),9:()=>{shut();setTimeout(hideHud,900)},10:()=>{shut();showHud()},13:()=>voice(false),14:()=>{if(stream||opening||later)power()},15:()=>{if(!stream&&!opening)connect(true)},16:()=>connect(true),17:turn})[c]?.();
+ ({1:()=>{shut();showHud();read(heard)},2:clearText,3:()=>{showHud();if(!menu)openMenu(true)},4:shut,5:()=>{showHud();wantFeed(true)},6:()=>wantFeed(false),7:()=>resize(.2),8:()=>resize(-.2),9:()=>{shut();setTimeout(hideHud,900)},10:()=>{shut();showHud()},13:()=>voice(false),14:()=>{if(stream||opening||later)power()},15:()=>{if(!stream&&!opening)connect(true)},16:()=>connect(true),17:turn,18:()=>{shut();setTimeout(quit,900)}})[c]?.();
  if(c!==1)heardCommand(heard)};
 let lock=null;async function wake(){try{lock=await navigator.wakeLock?.request("screen")}catch{}}
 async function full(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:"hide"});await screen.orientation?.lock?.("landscape")}catch{}fit()}
@@ -264,12 +264,13 @@ async function begin(cam){
 const hideHud=()=>{$("hud").classList.add("off");$("open").tabIndex=-1},showHud=()=>{$("hud").classList.remove("off");$("open").tabIndex=0};
 function resize(d){set.size=Math.min(2,Math.max(.6,+(set.size+d).toFixed(1)));save();fit()}
 const clearText=()=>{owner++;asking=0;wantAsk=0;show("")};
+function quit(){want=false;HUDNative.quit?.()}
 function turn(){set.rot=String((+set.rot+90)%360);$("rot").value=set.rot;save()}
 const power=()=>{if(stream||opening||later){clearTimeout(later);later=0;seq++;opening=false;note="";want=false;camOff()}else connect(true)};
 $("go").onclick=()=>begin(true);$("nocam").onclick=()=>begin(false);
 $("open").onclick=()=>openMenu(true);$("close").onclick=()=>openMenu(false);
 $("clear").onclick=clearText;$("hide").onclick=()=>{openMenu(false);hideHud()};
-$("smaller").onclick=()=>resize(-.1);$("bigger").onclick=()=>resize(.1);$("full").onclick=full;$("find").onclick=findEye;$("voice").onclick=()=>voice(!set.voice);$("what").onclick=()=>{openMenu(false);ask("What am I looking at?")};$("readit").onclick=()=>{openMenu(false);read()};$("free").onclick=()=>{set.free=!set.free;save();camLabel()};$("key").onclick=()=>HUDNative.enterKey();$("model").onchange=e=>{set.model=e.target.value;save()};$("better").onclick=()=>{set.better=!set.better;save();camLabel()};$("fsize").onchange=e=>{set.feedSize=e.target.value;save()};$("feedbtn").onclick=()=>{set.feed=!set.feed;save();camLabel()};$("power").onclick=power;
+$("smaller").onclick=()=>resize(-.1);$("bigger").onclick=()=>resize(.1);$("full").onclick=full;$("find").onclick=findEye;$("voice").onclick=()=>voice(!set.voice);$("what").onclick=()=>{openMenu(false);ask("What am I looking at?")};$("readit").onclick=()=>{openMenu(false);read()};$("free").onclick=()=>{set.free=!set.free;save();camLabel()};$("quit").hidden=!window.HUDNative?.quit;$("quit").onclick=quit;$("key").onclick=()=>HUDNative.enterKey();$("model").onchange=e=>{set.model=e.target.value;save()};$("better").onclick=()=>{set.better=!set.better;save();camLabel()};$("fsize").onchange=e=>{set.feedSize=e.target.value;save()};$("feedbtn").onclick=()=>{set.feed=!set.feed;save();camLabel()};$("power").onclick=power;
 $("rot").onchange=e=>{set.rot=e.target.value;save()};
 $("pick").onchange=e=>{set.cam=e.target.value;save();show("");connect(true)};$("redo").onclick=()=>connect(true);
 addEventListener("click",e=>{if(!live||menu||e.target.closest("button,select"))return;if($("hud").classList.contains("off"))showHud();else if(want&&!stream&&!opening)connect(true);else if(!asking)read()});
