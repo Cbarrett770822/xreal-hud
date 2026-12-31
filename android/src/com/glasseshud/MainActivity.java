@@ -10,6 +10,7 @@ import android.os.*;
 import android.view.*;
 import android.webkit.*;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 import java.io.*;
 import java.math.BigInteger;
@@ -27,6 +28,7 @@ public final class MainActivity extends Activity {
     private Voice voice;
     private Speaker speaker;
     private Memories memories;
+    private ImageView opening;
     private KeyBox keys;
     private boolean paused, watching;
     private android.hardware.display.DisplayManager screens;
@@ -51,7 +53,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        FrameLayout root = new FrameLayout(this);
+        final FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         setContentView(root);
         cameras = (CameraManager) getSystemService(CAMERA_SERVICE);
@@ -69,6 +71,7 @@ public final class MainActivity extends Activity {
         memories = new Memories(new File(getFilesDir(), "memories"));
         voice = new Voice(this, main, new Voice.Page() {
             public void heard(String list) { js("hudHeard(" + list + ")"); }
+            public void hearing(String words) { js("window.hudHearing&&hudHearing(" + quote(words) + ")"); }
             public void listening(boolean on, boolean local) { js("hudListening(" + on + "," + local + ")"); }
             public void status(String text) { js("hudVoiceStatus(" + org.json.JSONObject.quote(text) + ")"); }
             public void stopped(String why) { js("hudVoiceStopped(" + org.json.JSONObject.quote(why) + ")"); }
@@ -103,6 +106,12 @@ public final class MainActivity extends Activity {
         s.setTextZoom(100);
         final String home = server.url();
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) {
+                if (opening == null) return;
+                final View old = opening;
+                opening = null;
+                old.animate().alpha(0).setStartDelay(150).setDuration(250).withEndAction(new Runnable() { public void run() { root.removeView(old); } });
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return !url.startsWith(home); }
             // Android can end the page's process when memory is short. Start over instead of crashing or staying frozen.
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
@@ -115,6 +124,12 @@ public final class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "HUDNative");
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        // The logo stays up until the page has drawn itself, so that opening never shows an empty screen.
+        opening = new ImageView(this);
+        opening.setBackgroundColor(Color.BLACK);
+        opening.setScaleType(ImageView.ScaleType.CENTER);
+        opening.setImageResource(getResources().getIdentifier("logo", "drawable", getPackageName()));
+        root.addView(opening, new FrameLayout.LayoutParams(-1, -1));
         web.loadUrl(home);
         watch = new CameraManager.AvailabilityCallback() {
             @Override public void onCameraAvailable(String id) { eye.taken(id, false); js("window.hudCamerasChanged&&hudCamerasChanged()"); }
@@ -136,6 +151,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void quit() { main.post(new Runnable() { public void run() { speaker.stop(); voice.stop(); eye.close(); finishAndRemoveTask(); } }); }
         /** Speaks the text, or stops speaking if it is empty. */
         @JavascriptInterface public void say(final String text) { main.post(new Runnable() { public void run() { speaker.say(text); } }); }
+        @JavascriptInterface public void chime(String kind) { Chime.play(kind); }
         @JavascriptInterface public int memoryAdd(String note, String jpeg) {
             byte[] picture = null;
             try { if (jpeg != null && jpeg.length() > 0) picture = android.util.Base64.decode(jpeg, android.util.Base64.DEFAULT); } catch (IllegalArgumentException e) { return 0; }
@@ -223,7 +239,7 @@ public final class MainActivity extends Activity {
         if (focus) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
 
-    @Override public void onBackPressed() { js("typeof live!=='undefined'&&live&&openMenu(!menu)"); }
+    @Override public void onBackPressed() { js("window.hudBack&&hudBack()"); }
 
     // onStop, not onPause: the permission question pauses the app but must not close the camera.
     @Override protected void onStop() { super.onStop(); paused = true; speaker.stop(); voice.pause(); eye.close(); if (web != null) web.onPause(); }

@@ -24,6 +24,8 @@ A tap, "Read", or "Ask" with a question sends one picture to Claude (the Anthrop
 
 Say "Remember this", or "Remember" and a note, to save a picture. Memories stay in the app's private folder on the device. Claude sees each new picture once to describe it, and gets the saved texts only with a question that sounds like it is about one, such as "Where did I park?".
 
+The display rests as a dot and a clock. The dot breathes while listening, spins while Claude thinks, pulses while speaking, shows a shrinking ring while you can reply, and turns amber for a problem. Tap it for the menu. Answers fade once there has been time to read them, unless Keep answers on screen is on. The camera picture shows briefly when one is taken, or always, or never. The logo source is `art/logo.svg`.
+
 Answers are read aloud with Android's own voice. Say "Sound off" or "Sound on" to change that.
 
 ## Limits

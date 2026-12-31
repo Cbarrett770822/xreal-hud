@@ -13,7 +13,7 @@ import org.json.JSONArray;
 
 /** Listens phrase after phrase with Android's speech recognizer, on the device itself where Android offers that. Main thread only. */
 final class Voice {
-    interface Page { void heard(String list); void listening(boolean on, boolean local); void stopped(String why); void status(String text); }
+    interface Page { void heard(String list); void hearing(String words); void listening(boolean on, boolean local); void stopped(String why); void status(String text); }
 
     private static final int SILENT_MS = 10000, LONGEST_MS = 45000;
 
@@ -125,6 +125,7 @@ final class Voice {
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
             i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+            i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.getPackageName());
             if (preferOffline) i.putExtra("android.speech.extra.PREFER_OFFLINE", true);
             mute();
@@ -170,7 +171,12 @@ final class Voice {
         public void onRmsChanged(float v) { if (mine == ears) { sign(); if (v > loudest) loudest = v; } }
         public void onBufferReceived(byte[] b) { }
         public void onEndOfSpeech() { if (mine == ears) sign(); }
-        public void onPartialResults(Bundle b) { }
+        public void onPartialResults(Bundle b) {
+            if (mine != ears || !open) return;
+            sign();
+            ArrayList<String> all = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            if (all != null && !all.isEmpty() && all.get(0) != null && all.get(0).trim().length() > 0) page.hearing(all.get(0));
+        }
         public void onEvent(int type, Bundle b) { }
         public void onResults(Bundle b) {
             if (mine != ears) return;
