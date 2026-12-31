@@ -20,6 +20,11 @@ test "spoken commands match whole phrases only" {
     assert command("glasses, close the app please") == 18
     assert command("close") == 4
     assert command("close the door") == 0
+    assert command("Sound on") == 19
+    assert command("Turn the sound off, please") == 20
+    assert command("Say that again.") == 21
+    assert command("voice off") == 13
+    assert command("read") == 1
     assert command("I read a book yesterday") == 0
     assert command("") == 0
     assert command("please") == 0

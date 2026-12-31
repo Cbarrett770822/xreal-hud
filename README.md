@@ -22,6 +22,8 @@ Voice commands can be turned on in the app's menu. The phrases are matched in `h
 
 A tap, "Read", or "Ask" with a question sends one picture to Claude (the Anthropic API). Nothing is sent otherwise. Each person enters their own API key in the app's menu. It is stored encrypted with Android's key store and is never part of this repository or the installer.
 
+Answers are read aloud with Android's own voice. Say "Sound off" or "Sound on" to change that.
+
 ## Limits
 
 - Voice commands use Android's speech recognizer, on the device where available. Otherwise audio may go to the speech service.

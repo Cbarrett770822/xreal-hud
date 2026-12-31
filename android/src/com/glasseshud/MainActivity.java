@@ -25,6 +25,7 @@ public final class MainActivity extends Activity {
     private CameraManager.AvailabilityCallback watch;
     private Runnable waiting;
     private Voice voice;
+    private Speaker speaker;
     private KeyBox keys;
     private boolean paused, watching;
     private android.hardware.display.DisplayManager screens;
@@ -69,6 +70,10 @@ public final class MainActivity extends Activity {
             public void listening(boolean on, boolean local) { js("hudListening(" + on + "," + local + ")"); }
             public void status(String text) { js("hudVoiceStatus(" + org.json.JSONObject.quote(text) + ")"); }
             public void stopped(String why) { js("hudVoiceStopped(" + org.json.JSONObject.quote(why) + ")"); }
+        });
+        speaker = new Speaker(this, main, voice, new Speaker.Page() {
+            public void speaking(boolean on) { js("hudSpeaking(" + on + ")"); }
+            public void trouble(String why) { js("hudSpeakTrouble(" + org.json.JSONObject.quote(why) + ")"); }
         });
         try {
             server = new PageServer(new PageServer.Source() {
@@ -125,7 +130,9 @@ public final class MainActivity extends Activity {
     final class Bridge {
         @JavascriptInterface public String cameras() { return eye.list(cameras); }
         // onDestroy then lets go of the camera and the microphone.
-        @JavascriptInterface public void quit() { main.post(new Runnable() { public void run() { voice.stop(); eye.close(); finishAndRemoveTask(); } }); }
+        @JavascriptInterface public void quit() { main.post(new Runnable() { public void run() { speaker.stop(); voice.stop(); eye.close(); finishAndRemoveTask(); } }); }
+        /** Speaks the text, or stops speaking if it is empty. */
+        @JavascriptInterface public void say(final String text) { main.post(new Runnable() { public void run() { speaker.say(text); } }); }
         @JavascriptInterface public boolean hasKey() { return keys.has(); }
         @JavascriptInterface public void enterKey() { main.post(new Runnable() { public void run() { keyDialog(); } }); }
         @JavascriptInterface public void ask(final int request, final String model, final String question, final String earlier, final String jpeg) {
@@ -207,7 +214,7 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() { js("typeof live!=='undefined'&&live&&openMenu(!menu)"); }
 
     // onStop, not onPause: the permission question pauses the app but must not close the camera.
-    @Override protected void onStop() { super.onStop(); paused = true; voice.pause(); eye.close(); if (web != null) web.onPause(); }
+    @Override protected void onStop() { super.onStop(); paused = true; speaker.stop(); voice.pause(); eye.close(); if (web != null) web.onPause(); }
 
     @Override protected void onStart() {
         super.onStart();
@@ -219,6 +226,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         if (watch != null) cameras.unregisterAvailabilityCallback(watch);
         if (watching) { screens.unregisterDisplayListener(screenWatch); unregisterReceiver(usbWatch); }
+        speaker.shutdown();
         voice.stop();
         eye.close();
         if (server != null) server.stop();

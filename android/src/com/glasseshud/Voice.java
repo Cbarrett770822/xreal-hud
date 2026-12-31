@@ -21,7 +21,7 @@ final class Voice {
     private final Handler main;
     private final Page page;
     private SpeechRecognizer ears;
-    private boolean on, paused;
+    private boolean on, paused, held;
     private final Hush hush;
     private boolean onDevice = true, preferOffline = true;
     private int faults = 0, hangs = 0;
@@ -64,7 +64,7 @@ final class Voice {
 
     /** Starts afresh, for example after the microphone changed. */
     void restart(int ms) {
-        if (!on || paused) return;
+        if (!on || paused || held) return;
         open = false;
         drop();
         later(ms);
@@ -76,6 +76,18 @@ final class Voice {
     void stop() { on = false; quiet(); }
     void pause() { paused = true; quiet(); }
     void resume() { if (!paused) return; paused = false; if (on) begin(); }
+
+    /** Stops listening so that the app can speak, then runs the next step once the sound is back on. */
+    void hold(Runnable then) {
+        held = true;
+        if (!on || paused) { unmute(); main.post(then); return; }
+        quiet();
+        main.removeCallbacks(unmute);
+        main.postDelayed(unmute, 450);
+        main.postDelayed(then, 500);
+    }
+
+    void release() { if (!held) return; held = false; if (on && !paused) later(300); }
 
     private void quiet() {
         open = false;
@@ -102,7 +114,7 @@ final class Voice {
 
     private void begin() {
         main.removeCallbacks(again);
-        if (!on || paused) return;
+        if (!on || paused || held) return;
         try {
             if (ears == null) {
                 ears = make();
