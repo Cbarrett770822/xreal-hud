@@ -79,6 +79,15 @@ pub fn command(raw: str) -> u32 {
         "speak on" | "speech on" | "sound on" | "audio on" | "talk on" | "unmute" | "speak answers" | "read aloud" | "read answers aloud" | "turn on sound" | "turn on the sound" | "turn the sound on" | "turn on speech" | "start speaking" | "start talking" => 19
         "speak off" | "speech off" | "sound off" | "audio off" | "talk off" | "mute" | "quiet" | "be quiet" | "turn off sound" | "turn off the sound" | "turn the sound off" | "turn off speech" | "stop speaking" | "stop talking" => 20
         "repeat" | "repeat that" | "repeat it" | "say that again" | "say it again" => 21
+        "scroll down" | "down" | "go down" | "next" | "next page" | "page down" | "more" | "continue" | "keep going" => 22
+        "scroll up" | "up" | "go up" | "back" | "go back" | "previous" | "previous page" | "page up" => 23
+        "top" | "go to top" | "go to the top" | "scroll to top" | "scroll to the top" | "back to top" | "back to the top" => 24
+        "bottom" | "go to bottom" | "go to the bottom" | "scroll to bottom" | "scroll to the bottom" => 25
+        "read the rest" | "read rest" | "read more" | "read all" | "read it all" | "read everything" | "read the whole thing" => 26
+        "conversation on" | "conversation mode" | "chat on" | "chat mode" | "lets talk" | "let s talk" => 27
+        "conversation off" | "chat off" => 28
+        "thanks" | "thank you" | "thank you very much" | "thanks a lot" | "thats all" | "that s all" | "never mind" | "nevermind" | "goodbye" | "bye" | "stop" | "end conversation" => 29
+        "new conversation" | "new chat" | "start over" | "forget this conversation" | "change the subject" => 30
         _ => 0
     }
 }

@@ -23,6 +23,18 @@ test "spoken commands match whole phrases only" {
     assert command("Sound on") == 19
     assert command("Turn the sound off, please") == 20
     assert command("Say that again.") == 21
+    assert command("Scroll down.") == 22
+    assert command("next page please") == 22
+    assert command("scroll up") == 23
+    assert command("back to the top") == 24
+    assert command("go to the bottom") == 25
+    assert command("read the rest") == 26
+    assert command("what comes next") == 0
+    assert command("Conversation off") == 28
+    assert command("That's all, thanks") == 0
+    assert command("that's all") == 29
+    assert command("Thank you!") == 29
+    assert command("New conversation") == 30
     assert command("voice off") == 13
     assert command("read") == 1
     assert command("I read a book yesterday") == 0
