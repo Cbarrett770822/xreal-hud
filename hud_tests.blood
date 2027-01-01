@@ -100,3 +100,30 @@ test "a request for the way gives the place as it was said" {
     assert command("stop navigation") == 33
     assert command("How far is it?") == 34
 }
+
+test "new things for the list keep their wording" {
+    assert todo_item("Add milk to my list.") == "milk"
+    assert todo_item("Hey glasses, add Mum's medicine to my to-do list please") == "Mum's medicine"
+    assert todo_item("put 2 kg of rice on the shopping list") == "2 kg of rice"
+    assert todo_item("add eggs to my todo list") == "eggs"
+    assert todo_item("Remind me to call Dr. Tan") == "call Dr. Tan"
+    assert todo_item("Don't forget to pay the rent") == "pay the rent"
+    assert todo_item("new task water the plants") == "water the plants"
+    assert todo_item("add to my list") == ""
+    assert todo_item("add salt and stir") == ""
+    assert todo_item("put the phone on the table") == ""
+    assert todo_item("") == ""
+}
+
+test "changes to the list name the thing" {
+    assert todo_change("Check off milk") == "+milk"
+    assert todo_change("done number 2") == "+number 2"
+    assert todo_change("Number two is done.") == "+Number two"
+    assert todo_change("mark call mum as done") == "+call mum"
+    assert todo_change("remove milk from my list") == "-milk"
+    assert todo_change("delete number 3") == "-number 3"
+    assert todo_change("what a nice day") == ""
+    assert todo_change("done") == ""
+    assert command("show my to-do list") == 35
+    assert command("undo") == 37
+}

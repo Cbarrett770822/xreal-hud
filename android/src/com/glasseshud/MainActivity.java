@@ -31,6 +31,7 @@ public final class MainActivity extends Activity {
     private Voice voice;
     private Speaker speaker;
     private Memories memories;
+    private SafeFile todo;
     private ImageView opening;
     private long comeBack;
     private final Turns.Page turns = new Turns.Page() {
@@ -85,6 +86,7 @@ public final class MainActivity extends Activity {
         Turns.page = turns;
         keys = new KeyBox(this);
         memories = new Memories(new File(getFilesDir(), "memories"));
+        todo = new SafeFile(new File(getFilesDir(), "todo.json"));
         voice = new Voice(this, main, new Voice.Page() {
             public void heard(String list) { js("hudHeard(" + list + ")"); }
             public void hearing(String words) { js("window.hudHearing&&hudHearing(" + quote(words) + ")"); }
@@ -198,6 +200,8 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String memoryList() { return memories.list(); }
         @JavascriptInterface public boolean memoryDescribe(int id, String about) { return memories.describe(id, about); }
         @JavascriptInterface public boolean memoryRemove(int id) { return memories.remove(id); }
+        @JavascriptInterface public String todoRead() { return todo.read(); }
+        @JavascriptInterface public boolean todoWrite(String list) { return todo.write(list); }
         @JavascriptInterface public void memoryClear() { memories.clear(); }
         @JavascriptInterface public boolean hasKey() { return keys.has(); }
         @JavascriptInterface public void enterKey() { main.post(new Runnable() { public void run() { keyDialog(); } }); }

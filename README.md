@@ -28,6 +28,8 @@ The display rests as a dot and a clock. The dot breathes while listening, spins 
 
 Say "Show me how to get to" and a place. The Google Maps app on the device works out the walk and guides, and Glasses HUD shows the next turn from its notification. This needs Notification access, which the app uses only for Google Maps, and optionally Display over other apps, so that the display comes back by itself. Nothing from the notification is stored or sent. For walking, not for driving.
 
+Say "Add milk to my list", "Show my list", "Done number 2" or "Undo" for the to-do list, or use the To-do page in the menu. It stays on the device and is not sent to Claude. It has no alarms.
+
 Answers are read aloud with Android's own voice. Say "Sound off" or "Sound on" to change that.
 
 ## Limits

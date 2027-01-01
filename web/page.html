@@ -49,6 +49,8 @@ body.live{cursor:none}body.menu{cursor:auto}
 .card .d{color:var(--soft);font-size:.9em}.card .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #guide{width:38vw;display:grid;gap:.7em;font-size:calc(var(--u)*.85);line-height:1.35;animation:in .2s}#guide small{color:var(--mint);font-size:.85em}#guide q{color:#fff;font-weight:600;font-size:1.5em;line-height:1.2;quotes:"\201C" "\201D"}:is(#memo,#strip):not([hidden])~#guide{display:none}
 /* The next turn, in the middle. Slim, so that it hides little, and fainter while the turn is still far away. */
+.todo{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1.9em minmax(0,1fr);width:100%;color:#fff;overflow-wrap:anywhere}.todo b{color:var(--mint);font-weight:600;font-variant-numeric:tabular-nums}.todo[aria-pressed=true]{color:var(--soft)}.todo[aria-pressed=true] span{text-decoration:line-through}.todo:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+#tlist{display:grid}#tlist .todo{min-height:48px;align-items:center;padding:.3rem .2rem;font-size:1.1em}#tform{display:flex;gap:.7rem}#tnew{font:inherit;flex:1;min-width:0;min-height:48px;padding:.4rem 1rem;border-radius:14px;border:1.5px solid var(--line);background:#000;color:#fff;user-select:text}#tnew:focus-visible{outline:3px solid #fff;outline-offset:3px}#tnew::placeholder{color:var(--soft)}
 #nav{position:fixed;left:50%;top:50%;width:22vw;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:.15em;text-align:center;font-size:calc(var(--u)*.8);line-height:1.25;color:#fff;transition:opacity .4s;animation:in .2s;pointer-events:none}
 #nav.far{opacity:.6}#narrow{width:min(24vh,13vw);height:min(24vh,13vw);color:var(--mint);transition:transform .3s}#nav.far #narrow{transform:scale(.72)}#nav.near #narrow{transform:scale(1.12)}
 #narrow svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;display:block}#narrow i{display:block;width:100%;height:100%;background:center/contain no-repeat}#narrow i.mask{background:currentColor;-webkit-mask:var(--pic) center/contain no-repeat;mask:var(--pic) center/contain no-repeat}
@@ -76,7 +78,7 @@ button.danger{color:var(--amber);border-color:var(--amber)}
 #menu{position:fixed;inset:0;background:#000;overflow:auto;padding:4vh 5vw 5vh;font-size:clamp(15px,min(4.2vh,2.1vw),22px);line-height:1.4;animation:in .2s}
 #menu header{display:flex;align-items:center;gap:.8rem;margin-bottom:3vh}#menu header h2{flex:1;font-size:1.4em}
 #menu section{animation:in .2s}
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.6vw;margin-bottom:4vh}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:1.6vw;margin-bottom:4vh}
 .tile{display:grid;gap:.25em;align-content:space-between;text-align:left;min-height:38vh;border-radius:24px;padding:1.1em;font-weight:600;font-size:1.1em}.tile small{display:block;font-weight:400;font-size:.75em;color:var(--soft)}
 .ic{width:2.3em;height:2.3em;color:var(--mint)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.4rem 4vw;align-items:start}.two>div{display:grid;gap:.8rem;align-content:start}
@@ -110,18 +112,18 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <div><ul class="try"><li><b>“Ask, what am I looking at?”</b>Claude answers about what you see</li><li><b>“Remember this”</b>Saves the picture, so you can ask about it later</li><li><b>“Menu”</b>Or tap the green dot</li></ul>
 <div class="small"><p>Black areas look see-through in the glasses. To open this like an app with no browser bars, use Chrome's menu and choose Add to Home screen.</p>
 <p>On an XREAL Beam Pro, the glasses camera, voice and Claude need the Android app: <a href="glasses-hud.apk">download it here</a>.</p>
-<p>Version 20</p></div></div>
+<p>Version 21</p></div></div>
 </section>
 <div id="menu" hidden role="dialog" aria-label="Menu">
 <header><button id="back" class="plain" hidden>Back</button><h2 id="mtitle">Menu</h2><button class="main" id="close">Done</button></header>
 <section data-p="home">
-<div class="tiles"><button class="tile" id="t-voice" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Voice<small id="s-voice"></small></span></button><button class="tile" id="t-camera"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="4"/><circle cx="12" cy="12.5" r="3.2"/></svg><span>Camera<small id="s-camera"></small></span></button><button class="tile" id="t-memories" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M4 17l5-5 4 4 3-3 4 4"/><circle cx="15.5" cy="8.5" r="1.2"/></svg><span>Memories<small id="s-memories"></small></span></button><button class="tile" id="t-settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span>Settings<small>Text, Claude, display</small></span></button></div>
+<div class="tiles"><button class="tile" id="t-voice" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Voice<small id="s-voice"></small></span></button><button class="tile" id="t-camera"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="4"/><circle cx="12" cy="12.5" r="3.2"/></svg><span>Camera<small id="s-camera"></small></span></button><button class="tile" id="t-memories" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M4 17l5-5 4 4 3-3 4 4"/><circle cx="15.5" cy="8.5" r="1.2"/></svg><span>Memories<small id="s-memories"></small></span></button><button class="tile" id="t-todo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l1.8 1.8L8 4.6M3 13l1.8 1.8L8 11.6M12 6.5h9M12 13.5h9M12 20h9M4 20h2"/></svg><span>To-do<small id="s-todo"></small></span></button><button class="tile" id="t-settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span>Settings<small>Text, Claude, display</small></span></button></div>
 <div class="row"><button id="readit" hidden>Read text</button><button id="what" hidden>What is this?</button><button id="clear">Clear text</button><button id="t-nav" hidden>Navigation</button><button id="navend" hidden>Stop navigation</button><button id="hide">Hide display</button><button id="quit" hidden>Close app</button></div>
 </section>
 <section data-p="voice" hidden class="two"><div>
 <button class="sw" id="voice" aria-pressed="false" hidden><span>Voice commands<small>Listen for commands and questions</small></span><i></i></button><button class="sw" id="speak" aria-pressed="false" hidden><span>Speak answers<small>Read the short answer aloud</small></span><i></i></button><button class="sw" id="talk" aria-pressed="false" hidden><span>Conversation<small>Reply for 20 seconds after an answer. Each reply sends a picture too</small></span><i></i></button><button class="sw" id="free" aria-pressed="false" hidden><span>Answer without "Ask"<small>Everything said near you that is not a command goes to Claude with a picture</small></span><i></i></button><button class="sw" id="sounds" aria-pressed="false"><span>Soft sounds<small>When you are heard, and when something is saved</small></span><i></i></button>
 <p class="fine" id="vstate"></p><p class="fine" id="where"></p><p class="fine" id="heard"></p></div>
-<div id="says"><dl id="askhint" hidden><dt>Claude</dt><dd>Ask, then any question. Read. Repeat. Read the rest. Thank you. New conversation.</dd><dt>Memories</dt><dd>Remember this. Where did I... Show my memories. Forget that.</dd></dl><dl><dt>Navigation</dt><dd>Show me how to get to... Next turn. Stop navigation.</dd><dt>Text</dt><dd>Scroll down. Scroll up. Top. Bottom. Bigger. Smaller. Clear.</dd><dt>Camera</dt><dd>Show camera. Hide camera. Camera on. Camera off. Reconnect. Turn picture.</dd><dt>App</dt><dd>Menu. Close. Hide display. Show display. Sound on. Sound off. Stop listening. Close app.</dd></dl><p class="fine">Say each one on its own. Read, Ask and a tap each send one picture to Claude over the internet.</p></div>
+<div id="says"><dl id="askhint" hidden><dt>Claude</dt><dd>Ask, then any question. Read. Repeat. Read the rest. Thank you. New conversation.</dd><dt>Memories</dt><dd>Remember this. Where did I... Show my memories. Forget that.</dd></dl><dl><dt>To-do</dt><dd>Add milk to my list. Show my list. Done number 2. Remove milk from my list. Undo. Keep my list on screen. Hide my list.</dd><dt>Navigation</dt><dd>Show me how to get to... Next turn. Stop navigation.</dd><dt>Text</dt><dd>Scroll down. Scroll up. Top. Bottom. Bigger. Smaller. Clear.</dd><dt>Camera</dt><dd>Show camera. Hide camera. Camera on. Camera off. Reconnect. Turn picture.</dd><dt>App</dt><dd>Menu. Close. Hide display. Show display. Sound on. Sound off. Stop listening. Close app.</dd></dl><p class="fine">Say each one on its own. Read, Ask and a tap each send one picture to Claude over the internet.</p></div>
 </section>
 <section data-p="camera" hidden class="two"><div><canvas id="look" width="320" height="240" role="img" aria-label="Camera preview"></canvas><div class="row"><button id="power">Camera off</button><button id="redo">Reconnect</button></div><div id="info"></div></div>
 <div><label>Show the camera picture<select id="fmode"><option value="moment">Briefly, when one is taken</option><option value="always">Always</option><option value="off">Never</option></select></label>
@@ -131,6 +133,8 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <button class="sw" id="better" aria-pressed="false"><span>Clean up picture<small>Less grain and sharper edges</small></span><i></i></button><button id="find">Check for Xreal Eye</button><div id="found" aria-live="assertive"></div></div>
 </section>
 <section data-p="memories" hidden><div id="album"></div><p id="noalbum">Nothing saved yet. Look at something and say Remember this.</p><div class="row" id="memrow"><button id="wipe" class="danger">Delete all memories</button><p class="fine" id="memsaid" role="status"></p></div></section>
+<section data-p="todo" hidden class="two"><div><form id="tform"><input id="tnew" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Add something" aria-label="Add something to the list"><button class="main">Add</button></form><div id="tlist"></div><p id="tnone">Nothing to do. Say <b>Add milk to my list</b>, or type it here.</p></div>
+<div><button class="sw" id="pin" aria-pressed="false"><span>Keep my list on screen<small>It comes back after answers and messages</small></span><i></i></button><div class="row"><button id="tclear">Clear done</button><button id="tundo">Undo</button></div><p class="fine">Say: Add milk to my list. Show my list. Done number 2. Remove milk from my list. Clear done. Undo.</p><p class="fine">The list stays on this device and is not sent to Claude.</p></div></section>
 <section data-p="nav" hidden class="two"><div><p>Say <b>Show me how to get to</b> and a place. Google Maps finds the way, and the next turn shows here.</p>
 <p id="nmaps"></p><button id="nturns">1. Allow turns from Google Maps</button><p class="fine">Android calls this Notification access and lists Glasses HUD turns. It covers all notifications, but the app reads only those from Google Maps.</p>
 <button id="nback">2. Allow coming back by itself</button><p class="fine">Android calls this Display over other apps. Without it, you switch back from Google Maps yourself.</p></div>
@@ -147,7 +151,7 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 <script>
 const WASM="__WASM__";
 const $=id=>document.getElementById(id),v=$("v");
-const set=Object.assign({size:1,rot:"0",cam:"",feedMode:"",feedSize:"medium",better:true,voice:false,free:false,speak:true,talk:true,sounds:true,keep:false,guided:false,model:"claude-sonnet-5-6",modes:{}},(()=>{try{return JSON.parse(localStorage.hud||"{}")}catch{return{}}})());
+const set=Object.assign({size:1,rot:"0",cam:"",feedMode:"",feedSize:"medium",better:true,voice:false,free:false,speak:true,talk:true,sounds:true,keep:false,pin:false,guided:false,model:"claude-sonnet-5-6",modes:{}},(()=>{try{return JSON.parse(localStorage.hud||"{}")}catch{return{}}})());
 // Settings from before version 19 only knew the picture as on or off.
 if(!["moment","always","off"].includes(set.feedMode))set.feedMode=set.feed===false?"off":"moment";delete set.feed;
 if(!["0","90","180","270"].includes(set.rot))set.rot="0";
@@ -179,28 +183,28 @@ function scroll(by){touch();if(!$("strip").hidden){const S=$("strip");S.scrollLe
  const T=$("text"),line=parseFloat(getComputedStyle(T).lineHeight)||20,step=T.clientHeight-line;
  T.scrollTop=by==="top"?0:by==="end"?T.scrollHeight:Math.round((T.scrollTop+by*step)/line)*line;pages()}
 // The answer area: what was said, then who answers, then the answer.
-let asked="",flash="",flashAt=0,words="",wordsAt=0,shown="",shows=0;
+let listOpen=false,asked="",flash="",flashAt=0,words="",wordsAt=0,shown="",shows=0;
 function said(){const t=words||flash||asked,Y=$("you"),alone=!!words&&!shown,was=$("read").hidden;Y.textContent=t?(words?t:"You: "+t):"";Y.classList.toggle("now",alone);$("read").hidden=!t&&!shown;if(was&&!$("read").hidden)appear($("read"));fit()}
 const still=matchMedia("(prefers-reduced-motion:reduce)").matches,appear=e=>{if(!still)e.animate([{opacity:0},{opacity:1}],200)};
 // A short first sentence becomes the headline. "Dr." and the like do not end one.
 function headline(t){const cut=t.search(/\n\s*\n/),a=(cut<0?t:t.slice(0,cut)).trim(),b=cut<0?"":t.slice(cut).trim(),m=a.match(/^([^\n]{3,60}?[.!?])\s+(?=[\p{Lu}\p{N}"\u201C])/u);
  if(m&&!/(?:^|\s)(?:Mr|Mrs|Ms|Dr|St|No|vs|Prof|Jln|approx|etc|\p{Lu}|e\.g|i\.e)\.$/iu.test(m[1]))return[m[1],[a.slice(m[0].length),b].filter(Boolean).join("\n\n")];
  return a.length<=260?[a,b]:["",t]}
-function show(t,who,you){if(you){clearTimeout(flashAt);flash="";words=""}asked=(you||"").slice(0,140);shown=t;shows++;touch();$("label").textContent=who||"";
+function show(t,who,you){if(you){clearTimeout(flashAt);flash="";words=""}asked=(you||"").slice(0,140);shown=t;shows++;listOpen=false;touch();$("label").textContent=who||"";
  const T=$("text"),wait=/^(Thinking|Looking through)/.test(t);T.textContent="";T.className=wait?"wait":"";
  if(t){const[h,b]=wait?["",t]:headline(t);if(h){const e=document.createElement("span");e.className="head"+(h.length<=34?"":h.length<=64?" mid":" lead");e.textContent=h.length<=60?h.replace(/([^.])\.$/,"$1"):h;T.append(e)}if(b)T.append(b);if(!wait)appear(T)}
  T.scrollTop=0;said()}
 // Resting: once there has been time to read, everything but the dot and the clock fades away.
 let touched=0,awakeAt=0;const touch=()=>{touched=performance.now()};
 function awake(ms){document.body.classList.add("awake");clearTimeout(awakeAt);awakeAt=setTimeout(()=>document.body.classList.remove("awake"),ms||5000)}
-function rest1(){going="";const n=shows,go=[$("read"),$("memo"),$("strip")].filter(e=>!e.hidden),end=()=>{if(n!==shows)return;doomed=0;hideMemo();show("")};if(still){end();return}
+function rest1(){going="";const n=shows,go=[$("read"),$("memo"),$("strip")].filter(e=>!e.hidden),end=()=>{if(n!==shows)return;doomed=0;hideMemo();show("");if(set.pin&&openTodo().length)showTodo()};if(still){end();return}
  Promise.all(go.map(e=>e.animate([{opacity:1},{opacity:0}],{duration:400,fill:"forwards"}).finished)).then(end).catch(()=>{}).finally(()=>go.forEach(e=>e.getAnimations().forEach(a=>a.fill!=="none"&&a.cancel())))}
 const readTime=()=>Math.min(180,14+shown.split(/\s+/).length*.45)*1000;
-setInterval(()=>{if(!live||menu||set.keep||!shown||asking||speaking||turnEnds||wantAsk>performance.now()||failed||words||flash||document.hidden)return;if(performance.now()-touched>readTime()){touch();rest1()}},1000);
+setInterval(()=>{if(!live||menu||set.keep||!shown||listOpen&&set.pin||asking||speaking||turnEnds||wantAsk>performance.now()||failed||words||flash||document.hidden)return;if(performance.now()-touched>readTime()){touch();rest1()}},1000);
 function heardCommand(t){clearTimeout(flashAt);flash=t;words="";said();flashAt=setTimeout(()=>{flash="";said()},2500)}
 const press=(id,on)=>$(id).setAttribute("aria-pressed",on);
 function camLabel(){$("cam").textContent=(opening||later?"Connecting camera":stream?"\u25CF Camera on":"Camera off")+(missed?"\nHeard: "+missed:speaking?", speaking":hearing&&performance.now()<turnEnds?", your turn":hearing?(set.free?", answering everything":", listening"):set.voice&&canHear?", voice starting":"");
- $("power").textContent=stream||opening||later?"Camera off":"Camera on";for(const k of["better","voice","speak","talk","free","sounds","keep"])press(k,set[k]);$("talk").hidden=$("free").hidden=!canAsk||!set.voice;
+ $("power").textContent=stream||opening||later?"Camera off":"Camera on";for(const k of["better","voice","speak","talk","free","sounds","keep","pin"])press(k,set[k]);$("talk").hidden=$("free").hidden=!canAsk||!set.voice;
  $("s-voice").textContent=set.voice?"On":"Off";$("s-camera").textContent=stream?"On":opening||later?"Connecting":"Off";$("sizenow").textContent=Math.round(set.size*100)+"%";orb()}
 // The dot says what is going on. Words appear next to it only when something needs attention.
 let slowAt=0,deafAt=0,upset="",upsetAt=0;
@@ -344,13 +348,13 @@ function feed(){const ok=stream&&v.videoWidth,on=live&&!menu&&$("memo").hidden&&
  if(set.better&&now-levelAt>400){levelAt=now;relevel()}
  if(gpu)gpu.draw(rot,set.better);else{const x=L.getContext("2d");if(x){const[c]=grab(rot,Math.max(w,h));x.imageSmoothingQuality="high";x.filter=set.better?"contrast(1.15) saturate(1.1)":"none";x.drawImage(c,0,0,w,h)}}}
 setInterval(feed,33);
-let page="home";const TITLES={home:"Menu",voice:"Voice",camera:"Camera",memories:"Memories",settings:"Settings",nav:"Navigation"};
-function openPage(p){page=p;for(const e of $("menu").querySelectorAll("section"))e.hidden=e.dataset.p!==p;$("mtitle").textContent=TITLES[p]||"";$("back").hidden=p==="home";$("menu").scrollTop=0;if(p!=="camera"){checking=false;$("found").textContent=""}clearInterval(looker);if(p==="camera"){looker=setInterval(preview,200);preview()}if(p==="memories")album();if(p==="nav")navPage();$("navend").hidden=!nav;
+let page="home";const TITLES={home:"Menu",voice:"Voice",camera:"Camera",memories:"Memories",settings:"Settings",nav:"Navigation",todo:"To-do"};
+function openPage(p){page=p;for(const e of $("menu").querySelectorAll("section"))e.hidden=e.dataset.p!==p;$("mtitle").textContent=TITLES[p]||"";$("back").hidden=p==="home";$("menu").scrollTop=0;if(p!=="camera"){checking=false;$("found").textContent=""}clearInterval(looker);if(p==="camera"){looker=setInterval(preview,200);preview()}if(p==="memories")album();if(p==="nav")navPage();if(p==="todo")todoPage();$("s-todo").textContent=todo.some(t=>!t.done)?todo.filter(t=>!t.done).length+" to do":"Nothing to do";$("navend").hidden=!nav;
  if(canRemember){const n=memories().length;$("s-memories").textContent=n?n+" saved":"None yet"}camLabel()}
 function openMenu(on){menu=on;$("menu").hidden=!on;document.body.classList.toggle("menu",on);
- if(on){$("rot").value=set.rot;$("fsize").value=set.feedSize;$("fmode").value=set.feedMode;$("model").value=set.model;openPage("home");$("close").focus()}else{checking=false;$("found").textContent="";clearInterval(looker);touch();fit();$("open").blur()}}
+ if(on){$("rot").value=set.rot;$("fsize").value=set.feedSize;$("fmode").value=set.feedMode;$("model").value=set.model;openPage("home");$("close").focus()}else{checking=false;$("found").textContent="";clearInterval(looker);touch();fit();$("open").blur();if(live&&set.pin&&(!shown||listOpen)&&openTodo().length)showTodo()}}
 window.hudBack=()=>{if(!live)return;if(menu&&page!=="home")openPage("home");else openMenu(!menu)};
-$("back").onclick=()=>openPage("home");for(const p of["voice","camera","memories","settings"])$("t-"+p).onclick=()=>openPage(p);
+$("back").onclick=()=>openPage("home");for(const p of["voice","camera","memories","todo","settings"])$("t-"+p).onclick=()=>openPage(p);
 function preview(){const L=$("look"),x=L.getContext("2d");$("info").textContent=(stream&&v.videoWidth?"Using: "+camName()+"\nText should look upright here.\nPicture "+v.videoWidth+" x "+v.videoHeight+", "+rate.toFixed(0)+" a second":opening?note:"Camera is off")+(last?"\n"+last:"")+(log.length?"\nTried:\n"+log.join("\n"):"")+(window.hudCameraList&&!(stream&&v.videoWidth)?"\n"+hudCameraList():"");
  if(!stream||!v.videoWidth){x.clearRect(0,0,L.width,L.height);return}
  const[c]=grab(+set.rot,480);L.width=c.width;L.height=c.height;x.drawImage(c,0,0)}
@@ -440,6 +444,36 @@ $("t-memories").hidden=!canRemember;
 let wipeAt=0;$("wipe").onclick=()=>{const n=memories().length;if(performance.now()-wipeAt<6000&&wipeAt){wipeAt=0;hideMemo();HUDNative.memoryClear();small.clear();$("wipe").textContent="Delete all memories";album();$("memsaid").textContent=memories().length?"They could not all be deleted.":"All memories deleted.";return}
  wipeAt=performance.now();$("wipe").textContent="Tap again to delete all "+n;setTimeout(()=>{wipeAt=0;$("wipe").textContent="Delete all memories"},6000)};
 // Navigation. Google Maps works out the way and guides behind this display. The Android app passes on its turns.
+// The to-do list. The Android app keeps it in a private file, the web page in the browser. It is never sent anywhere.
+let todo=[],todoBefore=null,view=[];try{const t=JSON.parse((window.HUDNative?.todoRead?HUDNative.todoRead():localStorage.todo)||"[]");if(Array.isArray(t))todo=t.filter(x=>x&&x.id&&typeof x.text==="string")}catch{}
+const openTodo=()=>todo.filter(t=>!t.done),cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+function keepTodo(next){const text=JSON.stringify(next);let ok=true;if(window.HUDNative?.todoWrite)ok=HUDNative.todoWrite(text);else try{localStorage.todo=text}catch{ok=false}if(ok){todoBefore=todo;todo=next}else trouble("The list could not be saved");return ok}
+function addTodo(text){text=cap(text.replace(/\s+/g," ").trim().slice(0,200));if(!text)return null;const same=openTodo().find(t=>t.text.toLowerCase()===text.toLowerCase());if(same)return{t:same,had:true};const t={id:1+Math.max(0,...todo.map(x=>x.id),...(todoBefore||[]).map(x=>x.id)),text,at:Date.now(),done:0};return keepTodo([...todo,t])?{t}:null}
+const markTodo=(id,done)=>keepTodo(todo.map(t=>t.id===id?{...t,done:done?Date.now():0}:t));
+function row(t,n,tap){const b=document.createElement("button"),i=document.createElement("b"),s=document.createElement("span");b.className="todo";b.setAttribute("aria-pressed",!!t.done);i.textContent=t.done?"\u2713":n;s.textContent=t.text;b.append(i,s);b.onclick=tap;return b}
+// The numbers stay the same while the list is on screen, so that "Done number 2" twice never hits two different things.
+function showTodo(title,heard,at){const again=listOpen&&view.some(id=>todo.some(t=>t.id===id));if(!again)view=[];view=view.filter(id=>todo.some(t=>t.id===id)||again);for(const t of openTodo())if(!view.includes(t.id))view.push(t.id);
+ const left=openTodo().length,pos=again&&!at?$("text").scrollTop:0;if(!view.some(id=>todo.some(t=>t.id===id))){show((title?title+".\n\n":"")+"Your list is empty. Say Add milk to my list.","To-do",heard);return}
+ show(title||(left?left+" to do":"All done"),"To-do",heard);const T=$("text");let to=null;view.forEach((id,i)=>{const t=todo.find(x=>x.id===id);if(!t)return;const e=row(t,i+1,()=>{awake();if(markTodo(id,!t.done))showTodo()});if(id===at)to=e;T.append(e)});listOpen=true;fit();T.scrollTop=pos;if(to){const d=to.getBoundingClientRect().bottom-T.getBoundingClientRect().bottom;if(d>0)T.scrollTop+=d}pages()}
+function sayTodo(){const l=openTodo();speakUp(l.length?"You have "+l.length+(l.length===1?" thing: ":" things: ")+l.slice(0,6).map(t=>t.text).join(", ")+(l.length>6?", and "+(l.length-6)+" more.":"."):todo.length?"All done.":"Your list is empty.")}
+const ORDER=["","first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth"],plainText=t=>t.toLowerCase().replace(/['\u2019]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+// Which thing is meant: by number if the list is on screen, otherwise by name. Several matches are for the person to settle.
+function whichTodo(name,pool){const p=plainText(name).replace(/^the /,""),m=p.match(/^(?:(?:number|item) )?(\w+)(?: one)?$/);if(m){const n=/^\d+$/.test(m[1])?+m[1]:Math.max(NUMBERS.indexOf(m[1]),ORDER.indexOf(m[1]));if(n>0&&(listOpen||/^(number|item) /.test(p))){const ids=listOpen?view:openTodo().map(t=>t.id),t=todo.find(x=>x.id===ids[n-1]);return t?[t]:null}}
+ const all=pool.map(t=>({t,s:plainText(t.text)})),same=all.filter(x=>x.s===p);if(same.length)return[same[0].t];const words=p.split(" ").filter(w=>!/^(the|a|an|my|to|some)$/.test(w));return words.length?all.filter(x=>{const has=x.s.split(" ");return words.every(w=>has.includes(w))}).map(x=>x.t):[]}
+function undoTodo(heard){if(!todoBefore){show("Nothing to undo.","To-do",heard);return}const b=todoBefore;if(keepTodo(b)){todoBefore=null;showTodo("",heard);speakUp("Undone.")}}
+function pinTodo(on,heard){set.pin=on;save();camLabel();if(on){showTodo("",heard);speakUp("Your list stays on screen.")}else{show("");speakUp("Hidden.")}}
+const todoTalk=t=>viaBlood(B.hud_todo_item,t)||/^(?:please )?add .+ to (?:my|the|our)\b/i.test(t);
+// Returns true if the phrase was about the list and has been dealt with.
+function heardTodo(list,c){const first=list[0]||"",own=()=>{shush();endTurn();owner++;asking=0;hideMemo();doomed=0;going=""};
+ if(c>=35&&c<=40){own();if(c===35){showTodo("",first);sayTodo()}else if(c===36){const n=todo.filter(t=>t.done).length;if(!n||keepTodo(openTodo())){listOpen=false;showTodo(n?"Cleared "+n:"",first);speakUp(n?"Cleared.":"Nothing is done yet.")}}
+  else if(c===37)undoTodo(first);else if(c===38)pinTodo(true,first);else if(c===39)pinTodo(false,first);else if(!todo.length)showTodo("",first);else if(keepTodo([])){show("List cleared.\n\nSay Undo to bring it back.","To-do",first);speakUp("List cleared. Say undo to bring it back.")}return true}
+ if(c)return false;
+ for(const t of list){const item=viaBlood(B.hud_todo_item,t);if(!item)continue;own();const a=addTodo(item);if(!a){show("It could not be saved.","To-do",t);return true}const alarm=/\bremind me\b/i.test(t);if(!a.had)chime("saved");showTodo(a.had?"Already there":alarm?"Added, no alarm":"Added",t,a.t.id);speakUp(a.had?"That is already on your list.":"Added "+a.t.text+"."+(alarm?" I cannot alert you at a time.":""));return true}
+ for(const t of list){const ch=viaBlood(B.hud_todo_change,t);if(!ch)continue;const gone=ch[0]==="-",found=whichTodo(ch.slice(1),gone?todo:openTodo());if(found===null){own();showTodo("",t);speakUp("There is no such number on your list.");return true}if(!found.length)continue;own();
+  if(found.length>1){listOpen=false;showTodo("Which one?",t);speakUp("Which one? Say the number.");return true}const x=found[0];if(gone?keepTodo(todo.filter(y=>y.id!==x.id)):markTodo(x.id,true)){const left=openTodo().length;showTodo(gone?"Removed":left?"":"All done",t);speakUp(gone?"Removed "+x.text+".":x.text+", done."+(left?"":" That was the last one."))}return true}
+ return false}
+function todoPage(){const L=$("tlist");L.textContent="";[...openTodo(),...todo.filter(t=>t.done).sort((a,b)=>b.done-a.done)].forEach((t,i)=>L.append(row(t,i+1,()=>{if(markTodo(t.id,!t.done))todoPage()})));$("tnone").hidden=todo.length>0;$("tclear").disabled=!todo.some(t=>t.done);$("tundo").disabled=!todoBefore}
+$("tform").onsubmit=e=>{e.preventDefault();const a=addTodo($("tnew").value);if(a)$("tnew").value="";todoPage()};$("tclear").onclick=()=>{if(keepTodo(openTodo()))todoPage()};$("tundo").onclick=()=>{const b=todoBefore;if(b&&keepTodo(b)){todoBefore=null;todoPage()}};$("pin").onclick=()=>{set.pin=!set.pin;save();camLabel()};
 const canNav=!!window.HUDNative?.navGo;let setup=false,nav=null,navKey="",navNear="",navAt=0,going="",goingAt=0,navGone=0,navWait=0;$("t-nav").hidden=!canNav;$("t-nav").onclick=()=>openPage("nav");
 const navReady=()=>{try{return JSON.parse(HUDNative.navReady())}catch{return{}}};
 function navPage(){const n=navReady();$("nmaps").textContent=n.maps?"":"Google Maps is not installed on this device.";$("nturns").textContent=n.turns?"1. Turns from Google Maps: allowed":"1. Allow turns from Google Maps";$("nturns").className=n.turns?"":"main";$("nback").textContent=n.back?"2. Coming back by itself: allowed":"2. Allow coming back by itself";$("nback").className=n.turns&&!n.back?"main":"";$("nseen").textContent=HUDNative.navSeen()||"Nothing yet. Start a route first."}
@@ -482,7 +516,7 @@ let missedAt=0;const canHear=!!window.HUDNative?.listen;$("voice").hidden=$("t-v
 function voice(on){if(!canHear)return;set.voice=on;save();if(!on){hearing=false;words=""}HUDNative.listen(on);camLabel();if(step)guide(step)}
 // Words appear while they are spoken, but only if they are meant for the app, so that talk nearby does not fill the display.
 window.hudHearing=t=>{t=(t||"").trim().slice(0,140);if(!live||menu||speaking||!t)return;const b=enc.encode(t);
- const mine=words||performance.now()<Math.max(wantAsk,turnEnds)||set.free||withMem(b.length,p=>{mem(p,b.length).set(b);return B.hud_command(p,b.length)>>>0})||(canAsk&&viaBlood(B.hud_question,t))||(canNav&&viaBlood(B.hud_destination,t))||(canRemember&&(viaBlood(B.hud_memory_note,t)||recalls(t)===2));if(!mine)return;
+ const mine=words||performance.now()<Math.max(wantAsk,turnEnds)||set.free||withMem(b.length,p=>{mem(p,b.length).set(b);return B.hud_command(p,b.length)>>>0})||(canAsk&&viaBlood(B.hud_question,t))||(canNav&&viaBlood(B.hud_destination,t))||todoTalk(t)||(canRemember&&(viaBlood(B.hud_memory_note,t)||recalls(t)===2));if(!mine)return;
  words=t;showHud();said();clearTimeout(wordsAt);wordsAt=setTimeout(()=>{words="";said()},3500)};
 function hushWords(){clearTimeout(wordsAt);if(words){words="";said()}}
 window.hudListening=(on,local)=>{hearing=on&&set.voice;if(!set.voice)turnEnds=0;if(on)$("where").textContent=local?"Speech is recognized on this device.":"Speech goes through this device's speech service, which may send audio over the internet.";camLabel()};
@@ -490,7 +524,7 @@ window.hudVoiceStatus=t=>{$("vstate").textContent="Voice: "+t};
 window.hudVoiceStopped=why=>{set.voice=false;hearing=false;save();camLabel();show(why);$("heard").textContent=why};
 window.hudHeard=list=>{clearTimeout(wordsAt);const had=words;words="";let c=0,heard=list[0]||"";if(step&&/^\W*(next|skip|got it)\W*$/i.test(heard)){guide(/skip/i.test(heard)?9:step+1);if(had)said();return}
  for(const t of list){const b=enc.encode(t).slice(0,400);c=withMem(b.length,p=>{mem(p,b.length).set(b);return B.hud_command(p,b.length)>>>0});if(c){heard=t;break}}
- if(live&&(heardNav(list,c)||heardMemory(list,c))){ripple();if(had)said();clearTimeout(missedAt);missed="";wantAsk=0;$("heard").textContent="Last heard: "+heard;if(menu&&!setup)openMenu(false);setup=false;showHud();camLabel();return}
+ if(live&&(heardTodo(list,c)||heardNav(list,c)||heardMemory(list,c))){ripple();if(had)said();clearTimeout(missedAt);missed="";wantAsk=0;$("heard").textContent="Last heard: "+heard;if(menu&&!setup)openMenu(false);setup=false;showHud();camLabel();return}
  let q="";if(canAsk&&!c){for(const t of list){const b=enc.encode(t).slice(0,2000);q=withMem(b.length,p=>withMem(2048,o=>{mem(p,b.length).set(b);return dec.decode(mem(o,B.hud_question(p,b.length,o,2048)>>>0).slice())}));if(q){heard=t;break}}
   if(!q&&(performance.now()<wantAsk||performance.now()<turnEnds||(set.free&&/\S\s+\S/.test(heard))))q=heard}
  $("heard").textContent="Last heard: "+heard+(c||q?"":" (not a command)");if(live&&q){ripple();chime("heard");if(step===1)guideDone();clearTimeout(missedAt);missed="";camLabel();if(menu)openMenu(false);showHud();if(q==="?"){wantAsk=performance.now()+10000;show("What would you like to know?","Claude",heard)}else{wantAsk=0;ask(q)}return}
@@ -511,7 +545,7 @@ let step=0,stepAt=0;const STEPS=[,["Ask about what you see","Ask, what am I look
 function guide(n){clearTimeout(stepAt);if(!STEPS[n]){step=0;$("guide").hidden=true;if(!set.guided){set.guided=true;save()}return}step=n;$("gstep").textContent=n+" of 3";$("gtitle").textContent=STEPS[n][0]+(set.voice?". Say:":". With voice on, say:");$("gsay").textContent=STEPS[n][1];$("gvoice").hidden=set.voice;$("gnext").textContent=n===3?"Finish":"Next";$("guide").hidden=false}
 function guideDone(){clearTimeout(stepAt);const n=step+1;stepAt=setTimeout(()=>{if(step===n-1)guide(n)},n>3?0:2500)}
 $("gvoice").onclick=()=>voice(true);$("gnext").onclick=()=>guide(step+1);$("gskip").onclick=()=>guide(9);$("again").hidden=!canHear;$("again").onclick=()=>{openMenu(false);guide(1)};
-function enter(){if(started)return;if(canHear&&!set.guided)setTimeout(()=>{if(!step)guide(1)},1500);const S=$("start");S.classList.add("gone");setTimeout(()=>{S.hidden=true},still?0:260);S.inert=true;started=true;$("hud").classList.remove("off");awake(9000);document.body.classList.add("live");camLabel();fit();setTimeout(()=>{live=true;if(set.voice&&canHear)HUDNative.listen(true)},300);setTimeout(describeNext,4000);wake()}
+function enter(){if(started)return;if(canHear&&!set.guided)setTimeout(()=>{if(!step)guide(1)},1500);const S=$("start");S.classList.add("gone");setTimeout(()=>{S.hidden=true},still?0:260);S.inert=true;started=true;$("hud").classList.remove("off");awake(9000);if(set.pin&&!shown&&openTodo().length)showTodo();document.body.classList.add("live");camLabel();fit();setTimeout(()=>{live=true;if(set.voice&&canHear)HUDNative.listen(true)},300);setTimeout(describeNext,4000);wake()}
 async function begin(cam){
  $("err").textContent="";const fs=full();
  if(!cam){enter();return}
@@ -529,9 +563,9 @@ $("smaller").onclick=()=>resize(-.1);$("bigger").onclick=()=>resize(.1);$("full"
 $("rot").onchange=e=>{set.rot=e.target.value;save()};
 $("pick").onchange=e=>{set.cam=e.target.value;save();show("");connect(true)};$("redo").onclick=()=>connect(true);
 addEventListener("click",e=>{if(!live||menu||e.target.closest("button,select"))return;awake();touch();if($("hud").classList.contains("off"))showHud();else if(want&&!stream&&!opening)connect(true);else if(speaking)shush();else if(!asking)read()});
-addEventListener("keydown",e=>{if(!live||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();
+addEventListener("keydown",e=>{if(!live||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(e.target.tagName==="INPUT"&&k!=="escape")return;
  if(menu){if(k==="escape")hudBack();else if(k==="m")openMenu(false);return}awake();touch();
- if(k===" "||k==="enter"){if(e.target===$("open"))return;e.preventDefault();if(speaking)shush();else if(!asking)read()}else if(k==="arrowdown"||k==="pagedown")scroll(1);else if(k==="arrowup"||k==="pageup")scroll(-1);else if(k==="m")openMenu(true);else if(k==="x")clearText();else if(k==="h")$("hud").classList.contains("off")?showHud():hideHud();
+ if(k===" "||k==="enter"){if(e.target.tagName==="BUTTON")return;e.preventDefault();if(speaking)shush();else if(!asking)read()}else if(k==="arrowdown"||k==="pagedown")scroll(1);else if(k==="arrowup"||k==="pageup")scroll(-1);else if(k==="m")openMenu(true);else if(k==="x")clearText();else if(k==="h")$("hud").classList.contains("off")?showHud():hideHud();
  else if(k==="k")power();else if(k==="+"||k==="=")resize(.1);else if(k==="-")resize(-.1)});
 addEventListener("resize",fit);$("text").addEventListener("scroll",()=>{touch();pages()});
 navigator.mediaDevices?.addEventListener?.("glasseschange",e=>glassesChanged(e.screen));

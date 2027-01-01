@@ -92,6 +92,12 @@ pub fn command(raw: str) -> u32 {
         "forget that" | "forget this" | "delete that" | "delete this" | "delete that memory" | "delete this memory" | "forget that memory" | "forget the last one" | "delete the last one" | "delete the last memory" => 32
         "stop navigation" | "stop navigating" | "end navigation" | "cancel navigation" | "exit navigation" | "stop directions" | "stop the directions" | "stop showing the way" => 33
         "how far" | "how far is it" | "how far now" | "next turn" | "whats next" | "what s next" | "which way" | "which way now" | "where do i go" | "where do i turn" => 34
+        "show my list" | "show the list" | "my list" | "show my to do list" | "show my todo list" | "my to do list" | "my todo list" | "to do list" | "todo list" | "show my shopping list" | "my shopping list" | "shopping list" | "show my tasks" | "my tasks" | "whats on my list" | "what s on my list" | "what is on my list" | "whats on my to do list" | "what s on my to do list" | "what do i need to do" | "open my list" | "read my list" => 35
+        "clear done" | "clear done items" | "clear finished" | "clear completed" | "clear the done items" | "remove done items" | "delete done items" => 36
+        "undo" | "undo that" | "put it back" => 37
+        "keep my list on screen" | "keep the list on screen" | "keep list on screen" | "keep my list" | "pin my list" | "pin the list" | "pin list" => 38
+        "hide my list" | "hide the list" | "hide list" | "close my list" | "close the list" | "unpin my list" | "unpin the list" | "unpin list" => 39
+        "clear my list" | "delete my list" | "empty my list" | "clear my to do list" | "clear my todo list" | "clear my shopping list" | "delete everything on my list" => 40
         _ => 0
     }
 }
@@ -201,6 +207,94 @@ pub fn destination(raw: str) -> str {
     place
 }
 
+/// Where the first word starts that is not a name or a politeness.
+priv fn after_fillers(raw: str) -> u64 {
+    let n = raw.len()
+    let at: u64 = 0
+    let opening = true
+    while opening {
+        let word = word_at(raw, at)
+        while at < n && !is_word(raw.byte(at)) { at += 1 }
+        opening = word == "hey" || word == "ok" || word == "okay" || word == "glasses" || word == "please" || word == "claude" || word == "ask" || word == "can" || word == "could" || word == "you"
+        if opening { at += word.len() }
+    }
+    at
+}
+
+/// The phrase without its first and last few words, in its own wording.
+priv fn between(raw: str, from: u64, first: u64, last: u64) -> str {
+    let n = raw.len()
+    let at = from
+    for i in 0..first {
+        while at < n && !is_word(raw.byte(at)) { at += 1 }
+        while at < n && is_word(raw.byte(at)) { at += 1 }
+    }
+    while at < n && !is_word(raw.byte(at)) { at += 1 }
+    let end = n
+    while end > at && !is_word(raw.byte(end - 1)) { end -= 1 }
+    for i in 0..last {
+        while end > at && is_word(raw.byte(end - 1)) { end -= 1 }
+        while end > at && !is_word(raw.byte(end - 1)) { end -= 1 }
+    }
+    if end <= at { return "" }
+    raw[at..end].trim().clone()
+}
+
+/// How many words at the end name the list, as in "to my shopping list", or 0.
+priv fn list_tail(s: str) -> u64 {
+    let base: u64 = if s.ends_with(" to do list") || s.ends_with(" to do s list") { 3 } else if s.ends_with(" todo list") || s.ends_with(" shopping list") || s.ends_with(" grocery list") || s.ends_with(" task list") { 2 } else if s.ends_with(" list") { 1 } else { 0 }
+    if base == 0 { return 0 }
+    // Leaves "to my" or "from the" in front of the name of the list.
+    let front = s.clone()
+    for i in 0..base {
+        let cut = front.len()
+        while cut > 0 && front.byte(cut - 1) != ' ' { cut -= 1 }
+        front = front[0..cut].trim().clone()
+    }
+    let owned = front.ends_with(" my") || front.ends_with(" the") || front.ends_with(" our")
+    if !owned { return 0 }
+    let cut = front.len()
+    while cut > 0 && front.byte(cut - 1) != ' ' { cut -= 1 }
+    let link = front[0..cut].trim().clone()
+    if link.ends_with(" to") || link.ends_with(" on") || link.ends_with(" onto") || link.ends_with(" in") || link.ends_with(" from") || link.ends_with(" off") { base + 2 } else { 0 }
+}
+
+/// Finds a new thing for the to-do list: "add milk to my list" gives "milk". Other talk gives "".
+pub fn todo_item(raw: str) -> str {
+    let at = after_fillers(raw)
+    let s0 = plain(raw[at..raw.len()])
+    let polite: u64 = if s0.ends_with(" please") { 1 } else { 0 }
+    let s = if polite == 1 { s0[0..s0.len() - 7].trim().clone() } else { s0.clone() }
+    let tail = list_tail(s)
+    if tail > 0 && (s.starts_with("add ") || s.starts_with("put ")) { return between(raw, at, 1, tail + polite) }
+    if s.starts_with("remind me to ") || s.starts_with("don t forget to ") { return between(raw, at, if s.starts_with("don t ") { 4 } else { 3 }, polite) }
+    if s.starts_with("dont forget to ") { return between(raw, at, 3, polite) }
+    if s.starts_with("add a task to ") || s.starts_with("add a to do ") { return between(raw, at, 4, polite) }
+    if s.starts_with("add a task ") || s.starts_with("add to do ") { return between(raw, at, 3, polite) }
+    if s.starts_with("add task ") || s.starts_with("new task ") { return between(raw, at, 2, polite) }
+    ""
+}
+
+/// Finds a change to one thing on the list: "+" and its name or number for done, "-" for removed, "" for other talk.
+pub fn todo_change(raw: str) -> str {
+    let at = after_fillers(raw)
+    let s = plain(raw[at..raw.len()])
+    let tail = list_tail(s)
+    if s.starts_with("check off ") || s.starts_with("tick off ") || s.starts_with("cross off ") || s.starts_with("done with ") || s.starts_with("i finished ") { return sign("+", between(raw, at, 2, tail)) }
+    if s.starts_with("mark ") && s.ends_with(" as done") { return sign("+", between(raw, at, 1, 2)) }
+    if s.starts_with("mark ") && s.ends_with(" done") { return sign("+", between(raw, at, 1, 1)) }
+    if s.starts_with("i m done with ") { return sign("+", between(raw, at, 4, tail)) }
+    if s.starts_with("im done with ") { return sign("+", between(raw, at, 3, tail)) }
+    if s.starts_with("check ") || s.starts_with("tick ") || s.starts_with("done ") { return sign("+", between(raw, at, 1, tail)) }
+    if s.ends_with(" is done") { return sign("+", between(raw, at, 0, 2)) }
+    if s.ends_with(" done") { return sign("+", between(raw, at, 0, 1)) }
+    if s.starts_with("remove ") || s.starts_with("delete ") { return sign("-", between(raw, at, 1, tail)) }
+    if s.starts_with("take ") && tail > 0 { return sign("-", between(raw, at, 1, tail)) }
+    ""
+}
+
+priv fn sign(mark: str, name: str) -> str { if name == "" { "" } else { "${mark}${name}" } }
+
 /// How many words come before the place, or 0 if this does not ask for the way.
 priv fn lead(s: str) -> u64 {
     if s.starts_with("show me how to get to ") || s.starts_with("show me how to go to ") || s.starts_with("tell me how to get to ") || s.starts_with("tell me how to go to ") { return 6 }
@@ -245,6 +339,12 @@ pub fn hud_memory_note(raw: [u8], mut out: [u8]) -> u32 { emit(memory_note(std.t
 @export("hud_destination")
 pub fn hud_destination(raw: [u8], mut out: [u8]) -> u32 { emit(destination(std.text.from_utf8_slice(raw) ?? ""), mut out) }
 
+@export("hud_todo_item")
+pub fn hud_todo_item(raw: [u8], mut out: [u8]) -> u32 { emit(todo_item(std.text.from_utf8_slice(raw) ?? ""), mut out) }
+
+@export("hud_todo_change")
+pub fn hud_todo_change(raw: [u8], mut out: [u8]) -> u32 { emit(todo_change(std.text.from_utf8_slice(raw) ?? ""), mut out) }
+
 @export("hud_recall")
 pub fn hud_recall(raw: [u8]) -> u32 { recall(std.text.from_utf8_slice(raw) ?? "") }
 
@@ -257,7 +357,7 @@ pub fn root(flag: u32) -> u32 {
     if flag == 0x4855_4400 {
         let a: [u8; 4] = [0, 0, 0, 0]
         let b: [u8; 4] = [0, 0, 0, 0]
-        return hud_clock(0, mut a) + hud_command(b) + hud_recall(b) + hud_memory_note(b, mut a) + hud_destination(b, mut a) + hud_question(b, mut a)
+        return hud_clock(0, mut a) + hud_command(b) + hud_recall(b) + hud_memory_note(b, mut a) + hud_destination(b, mut a) + hud_todo_item(b, mut a) + hud_todo_change(b, mut a) + hud_question(b, mut a)
     }
     1
 }
