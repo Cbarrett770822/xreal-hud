@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
     private Voice voice;
     private Speaker speaker;
     private Memories memories;
-    private SafeFile todo;
+    private SafeFile todo, calendar;
     private ImageView opening;
     private long comeBack;
     private final Turns.Page turns = new Turns.Page() {
@@ -86,6 +86,7 @@ public final class MainActivity extends Activity {
         Turns.page = turns;
         keys = new KeyBox(this);
         memories = new Memories(new File(getFilesDir(), "memories"));
+        calendar = Alarms.file(this);
         todo = new SafeFile(new File(getFilesDir(), "todo.json"));
         voice = new Voice(this, main, new Voice.Page() {
             public void heard(String list) { js("hudHeard(" + list + ")"); }
@@ -200,6 +201,19 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String memoryList() { return memories.list(); }
         @JavascriptInterface public boolean memoryDescribe(int id, String about) { return memories.describe(id, about); }
         @JavascriptInterface public boolean memoryRemove(int id) { return memories.remove(id); }
+        @JavascriptInterface public String calRead() { return calendar.read(); }
+        @JavascriptInterface public boolean calWrite(String entries) {
+            if (!calendar.write(entries)) return false;
+            try { Alarms.channel(MainActivity.this); } catch (ReflectiveOperationException | RuntimeException ignored) { }
+            Alarms.schedule(MainActivity.this);
+            return true;
+        }
+        @JavascriptInterface public boolean calAlerts() { return Alarms.allowed(MainActivity.this); }
+        @JavascriptInterface public void calAllow() {
+            main.post(new Runnable() { public void run() {
+                try { startActivity(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", getPackageName())); } catch (RuntimeException ignored) { }
+            } });
+        }
         @JavascriptInterface public String todoRead() { return todo.read(); }
         @JavascriptInterface public boolean todoWrite(String list) { return todo.write(list); }
         @JavascriptInterface public void memoryClear() { memories.clear(); }
@@ -284,11 +298,16 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() { js("window.hudBack&&hudBack()"); }
 
     // onStop, not onPause: the permission question pauses the app but must not close the camera.
-    @Override protected void onStop() { super.onStop(); paused = true; speaker.stop(); voice.pause(); eye.close(); if (web != null) web.onPause(); }
+    @Override protected void onStop() { super.onStop(); Alarms.visible = false;
+        Alarms.handled(this, System.currentTimeMillis());
+        Alarms.schedule(this);
+        paused = true; speaker.stop(); voice.pause(); eye.close(); if (web != null) web.onPause(); }
 
     @Override protected void onStart() {
         super.onStart();
         if (paused && web != null) { web.onResume(); js("window.hudCameraLost&&hudCameraLost();window.hudCamerasChanged&&hudCamerasChanged()"); }
+        Alarms.visible = true;
+        Alarms.clear(this);
         voice.resume();
         paused = false;
         String t = Turns.latest;

@@ -127,3 +127,10 @@ test "changes to the list name the thing" {
     assert command("show my to-do list") == 35
     assert command("undo") == 37
 }
+
+test "calendar commands" {
+    assert command("What's on today?") == 41
+    assert command("what do I have tomorrow") == 42
+    assert command("show my week") == 43
+    assert command("snooze") == 45
+}

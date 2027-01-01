@@ -8,7 +8,7 @@ final class Chime {
 
     /** One rounded note for "heard you", two rising for "saved", two falling for a problem. */
     static short[] make(String kind) {
-        double[] notes = kind.equals("saved") ? new double[] { 659, 988 } : kind.equals("trouble") ? new double[] { 523, 392 } : new double[] { 784 };
+        double[] notes = kind.equals("saved") ? new double[] { 659, 988 } : kind.equals("alert") ? new double[] { 784, 988, 1175, 988 } : kind.equals("trouble") ? new double[] { 523, 392 } : new double[] { 784 };
         int step = RATE / 11, length = RATE / 4, all = step * (notes.length - 1) + length;
         double[] mix = new double[all];
         for (int n = 0; n < notes.length; n++) for (int i = 0; i < length; i++) {

@@ -98,6 +98,11 @@ pub fn command(raw: str) -> u32 {
         "keep my list on screen" | "keep the list on screen" | "keep list on screen" | "keep my list" | "pin my list" | "pin the list" | "pin list" => 38
         "hide my list" | "hide the list" | "hide list" | "close my list" | "close the list" | "unpin my list" | "unpin the list" | "unpin list" => 39
         "clear my list" | "delete my list" | "empty my list" | "clear my to do list" | "clear my todo list" | "clear my shopping list" | "delete everything on my list" => 40
+        "whats on today" | "what s on today" | "what is on today" | "what do i have today" | "whats on my calendar" | "what s on my calendar" | "what is on my calendar" | "whats on my calendar today" | "what s on my calendar today" | "show my calendar" | "my calendar" | "calendar" | "show today" | "my day" | "show my day" | "open my calendar" => 41
+        "whats on tomorrow" | "what s on tomorrow" | "what is on tomorrow" | "what do i have tomorrow" | "show tomorrow" | "whats on my calendar tomorrow" | "what s on my calendar tomorrow" => 42
+        "whats on this week" | "what s on this week" | "what is on this week" | "what do i have this week" | "show my week" | "show this week" | "my week" | "whats coming up" | "what s coming up" => 43
+        "next event" | "my next event" | "whats my next event" | "what s my next event" | "what is my next event" | "whats next on my calendar" | "what s next on my calendar" => 44
+        "snooze" | "remind me later" | "remind me again" | "remind me again later" => 45
         _ => 0
     }
 }
