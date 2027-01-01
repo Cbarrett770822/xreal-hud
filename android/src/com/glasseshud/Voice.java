@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.SystemClock;
 import android.speech.*;
 import java.util.ArrayList;
+import java.util.Arrays;
 import org.json.JSONArray;
 
 /** Listens phrase after phrase with Android's speech recognizer, on the device itself where Android offers that. Main thread only. */
@@ -126,6 +127,8 @@ final class Voice {
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
             i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
             i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            // From Android 13 on, this helps the recognizer to write "Glass" and not "class".
+            i.putStringArrayListExtra("android.speech.extra.BIASING_STRINGS", new ArrayList<String>(Arrays.asList("Glass", "Glass, what is this", "Glass, read this", "Glass, show my list", "Glass, remind me to")));
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.getPackageName());
             if (preferOffline) i.putExtra("android.speech.extra.PREFER_OFFLINE", true);
             mute();

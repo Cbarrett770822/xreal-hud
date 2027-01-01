@@ -134,3 +134,18 @@ test "calendar commands" {
     assert command("show my week") == 43
     assert command("snooze") == 45
 }
+
+test "only phrases that start with Glass are for the app" {
+    assert address("Glass, what is this?") == "what is this?"
+    assert address("glass bigger") == "bigger"
+    assert address("Hey Glasses, remind me to call Mum at 5") == "remind me to call Mum at 5"
+    assert address("Glass.") == "?"
+    assert address("Glass, is this safe to eat?") == "is this safe to eat?"
+    assert address("class read this") == "~read this"
+    assert address("hey grass show my list") == "~show my list"
+    assert address("a glass of water") == ""
+    assert address("glass of water please") == ""
+    assert address("bigger") == ""
+    assert address("ask what is this") == ""
+    assert address("") == ""
+}

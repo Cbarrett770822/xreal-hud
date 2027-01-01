@@ -20,7 +20,9 @@ In My Glasses, Default Air Casting and Capture with Glasses (Beta) must be on.
 
 Voice commands can be turned on in the app's menu. The phrases are matched in `hud.blood`.
 
-A tap, "Read", or "Ask" with a question sends one picture to Claude (the Anthropic API). Nothing is sent otherwise. Each person enters their own API key in the app's menu. It is stored encrypted with Android's key store and is never part of this repository or the installer.
+Every spoken command starts with "Glass". What follows is a command, or otherwise a question for Claude. Without "Glass", speech is ignored, except an answer to a question on the display and, for 20 seconds after an answer, a reply to Claude.
+
+A tap, "Glass, read" or a spoken question sends one picture to Claude (the Anthropic API). Nothing is sent otherwise. Each person enters their own API key in the app's menu. It is stored encrypted with Android's key store and is never part of this repository or the installer.
 
 Say "Remember this", or "Remember" and a note, to save a picture. Memories stay in the app's private folder on the device. Claude sees each new picture once to describe it, and gets the saved texts only with a question that sounds like it is about one, such as "Where did I park?".
 

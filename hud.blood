@@ -133,6 +133,34 @@ priv fn word_at(raw: str, from: u64) -> str {
     plain(raw[start..end])
 }
 
+/// Whether a phrase is meant for the app, which means that it starts with "Glass". Gives the rest of the phrase,
+/// "?" if that is all there is, and "" if it is ordinary talk. A "~" in front marks a word that only sounds like it.
+pub fn address(raw: str) -> str {
+    let n = raw.len()
+    let at: u64 = 0
+    let word = word_at(raw, at)
+    while word == "hey" || word == "ok" || word == "okay" || word == "hi" {
+        while at < n && !is_word(raw.byte(at)) { at += 1 }
+        at += word.len()
+        word = word_at(raw, at)
+    }
+    let called = word == "glass" || word == "glasses" || word == "glas"
+    let close = word == "class" || word == "grass" || word == "gloss" || word == "glance" || word == "clas" || word == "gas"
+    if !called && !close { return "" }
+    let first = true
+    while first || word == "glass" || word == "glasses" {
+        first = false
+        while at < n && !is_word(raw.byte(at)) { at += 1 }
+        at += word.len()
+        word = word_at(raw, at)
+    }
+    while at < n && !is_word(raw.byte(at)) { at += 1 }
+    // "Glass of water" and the like are about a glass.
+    if word == "of" || word == "half" || word == "full" || word == "door" || word == "window" || word == "bottle" || word == "jar" || word == "table" || word == "ceiling" { return "" }
+    let rest = if at >= n { "?" } else { raw[at..n].trim().clone() }
+    if called { rest } else { "~${rest}" }
+}
+
 /// Finds a question for Claude in a spoken phrase: "ask what is this" gives "what is this".
 /// Gives "?" for "ask" with nothing after it, and "" if the phrase is not a question for Claude.
 pub fn question(raw: str) -> str {
@@ -338,6 +366,9 @@ pub fn hud_clock(secs: u32, mut out: [u8]) -> u32 { emit(clock(secs.to_u64()), m
 @export("hud_question")
 pub fn hud_question(raw: [u8], mut out: [u8]) -> u32 { emit(question(std.text.from_utf8_slice(raw) ?? ""), mut out) }
 
+@export("hud_address")
+pub fn hud_address(raw: [u8], mut out: [u8]) -> u32 { emit(address(std.text.from_utf8_slice(raw) ?? ""), mut out) }
+
 @export("hud_memory_note")
 pub fn hud_memory_note(raw: [u8], mut out: [u8]) -> u32 { emit(memory_note(std.text.from_utf8_slice(raw) ?? ""), mut out) }
 
@@ -362,7 +393,7 @@ pub fn root(flag: u32) -> u32 {
     if flag == 0x4855_4400 {
         let a: [u8; 4] = [0, 0, 0, 0]
         let b: [u8; 4] = [0, 0, 0, 0]
-        return hud_clock(0, mut a) + hud_command(b) + hud_recall(b) + hud_memory_note(b, mut a) + hud_destination(b, mut a) + hud_todo_item(b, mut a) + hud_todo_change(b, mut a) + hud_question(b, mut a)
+        return hud_clock(0, mut a) + hud_address(b, mut a) + hud_command(b) + hud_recall(b) + hud_memory_note(b, mut a) + hud_destination(b, mut a) + hud_todo_item(b, mut a) + hud_todo_change(b, mut a) + hud_question(b, mut a)
     }
     1
 }
