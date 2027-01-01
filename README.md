@@ -40,3 +40,7 @@ Answers are read aloud with Android's own voice. Say "Sound off" or "Sound on" t
 
 - Voice commands use Android's speech recognizer, on the device where available. Otherwise audio may go to the speech service.
 - Reading and questions need the Android app, an API key and internet.
+
+## The website
+
+`site/index.html` is the product page, written by `python3 web/home.py` from `web/home.html`. Run it after each release so that it shows the right version and size. The browser version of the display is `site/app.html`, written by `build.sh`. The fonts in `site/fonts` (Gabarito and Atkinson Hyperlegible Next) are under the SIL Open Font License.

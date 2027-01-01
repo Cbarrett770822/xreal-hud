@@ -1,0 +1,46 @@
+"""Writes site/index.html, the product page, with the version and size of the app that is in site/."""
+import os,re
+os.chdir(os.path.dirname(os.path.abspath(__file__))+"/..")
+INK,MINT="#10312f","#7cf0c4"
+LOGO='<svg viewBox="48 164 416 184" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="28" stroke-linecap="round"><rect x="62" y="178" width="172" height="156" rx="58" fill="currentColor"/><rect x="278" y="178" width="172" height="156" rx="58"/><path d="M234 236q22-20 44 0"/></g><path d="M106 238h72M106 274h44" stroke="#bfe3ea" stroke-width="20" stroke-linecap="round"/></svg>'
+DOWN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>'
+GROUND=590
+def house(x,w,wall,trim,shut,top,roof,sign=None,small=None):
+    o=[];a=o.append;cx=x+w/2
+    a({"step":f'<path d="M{x+6} {top}h{w*.24:.0f}v-26h{w*.1:.0f}v-24h{w*.28:.0f}v24h{w*.1:.0f}v26h{w*.24:.0f}v30H{x+6}z" fill="{trim}"/><circle cx="{cx}" cy="{top-18}" r="13" fill="{wall}"/>',
+       "curve":f'<path d="M{x+6} {top+20}v-20q{w*.2:.0f} 0 {w*.25:.0f}-30t{w*.25-6:.0f}-26t{w*.25-6:.0f} 26t{w*.25:.0f} 30v20z" fill="{trim}"/>',
+       "flat":f'<path d="M{x+6} {top-22}h{w-12}v44H{x+6}z" fill="{trim}"/>'+"".join(f'<rect x="{x+22+i*(w-44)/8:.0f}" y="{top-12}" width="{(w-44)/16:.0f}" height="20" rx="6" fill="{wall}"/>' for i in range(8)),
+       "tile":f'<path d="M{x-4} {top+22}l26-58h{w-44}l26 58z" fill="{trim}"/><path d="M{x+6} {top+4}h{w-12}M{x+14} {top-16}h{w-28}" stroke="{INK}" stroke-opacity=".18" stroke-width="5"/>'}[roof])
+    a(f'<path d="M{x} {top+14}h{w}V{GROUND}H{x}z" fill="{wall}"/><path d="M{x} {top+14}h{w}v12H{x}zM{x} 372h{w}v12H{x}z" fill="{trim}"/>')
+    n=3; gap=22; ww=(w-36-gap*(n+1))/n; y=top+52; h=372-y-26
+    for i in range(n):
+        wx=x+18+gap+i*(ww+gap); r=ww/2
+        a(f'<path d="M{wx-5:.0f} {y+h+5:.0f}V{y+r:.0f}a{r+5:.0f} {r+5:.0f} 0 0 1 {ww+10:.0f} 0V{y+h+5:.0f}z" fill="#fff"/><path d="M{wx:.0f} {y+r:.0f}a{r:.0f} {r:.0f} 0 0 1 {ww:.0f} 0z" fill="#8fc3cf"/><path d="M{wx:.0f} {y+r+5:.0f}h{ww:.0f}V{y+h:.0f}h-{ww:.0f}z" fill="{shut}"/>')
+        a(f'<path d="'+"".join(f'M{wx+5:.0f} {yy:.0f}h{ww/2-9:.0f}M{wx+ww/2+4:.0f} {yy:.0f}h{ww/2-9:.0f}' for yy in range(int(y+r+15),int(y+h-4),11))+f'" stroke="#000" stroke-opacity=".22" stroke-width="3.5"/><path d="M{wx+ww/2:.0f} {y+r+5:.0f}V{y+h:.0f}" stroke="#fff" stroke-width="3"/>')
+    a(f'<path d="M{x+20} {GROUND}V470q0-52 52-52h{w-144}q52 0 52 52V{GROUND}z" fill="#1d3f40"/><path d="M{x+52} {GROUND}V474h{w*.27:.0f}V{GROUND}zM{x+w-52-w*.27:.0f} {GROUND}V474h{w*.27:.0f}V{GROUND}z" fill="{shut}" opacity=".75"/><path d="M{cx-26:.0f} {GROUND}V474h52V{GROUND}z" fill="#f7d98a"/>')
+    if sign:
+        a(f'<rect x="{x+16}" y="384" width="{w-32}" height="66" rx="5" fill="#d8452f" stroke="#fff" stroke-width="4"/><text x="{cx}" y="415" text-anchor="middle" font-family="Gabarito,sans-serif" font-weight="800" font-size="27" fill="#fff">{sign}</text><text x="{cx}" y="438" text-anchor="middle" font-family="Atkinson,sans-serif" font-weight="600" font-size="17" fill="#fff">{small}</text>')
+    return "".join(o)
+def pot(x,s=1): return f'<g transform="translate({x} {GROUND}) scale({s})"><path d="M-17-28h34l-5 28h-24z" fill="#b9543a"/><path d="M0-28q-34-14-30-52 26 8 30 52q4-44 30-52 4 38-30 52zM0-28q-10-40 0-74 10 34 0 74z" fill="#2f7d5b"/></g>'
+bike=f'<g transform="translate(1172 {GROUND-4})" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="-62" cy="-22" r="21" fill="#dfe9ea" stroke="{INK}" stroke-width="10"/><circle cx="62" cy="-22" r="21" fill="#dfe9ea" stroke="{INK}" stroke-width="10"/><path d="M-84-44q4-34 46-34h32q8 0 8 10v22h34l22-58 16-2q18 34 10 50" fill="#f6f7f2" stroke="#f6f7f2" stroke-width="6"/><path d="M-84-44q4-34 46-34h32q8 0 8 10v24h-60q-16 0-26 0z" fill="#2f9fb0"/><path d="M2-46h34l22-60h16q16 34 10 52-20 0-26 26H0z" fill="#2f9fb0"/><path d="M-78-82h66" stroke="{INK}" stroke-width="12"/><path d="M56-106l-18-14M56-106l20-10" stroke="{INK}" stroke-width="8"/></g>'
+def corners(x,y,w,h,c): return f'<path class="hot {c}" d="M{x} {y+26}v-26h26M{x+w-26} {y}h26v26M{x+w} {y+h-26}v26h-26M{x+26} {y+h}h-26v-26" fill="none" stroke="{MINT}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'
+LX,RX,LY,LW,LH,R=176,844,62,580,474,168
+SCENE=f'''<svg viewBox="0 0 1600 640" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A street of colorful shophouses seen through a pair of glasses. The left lens shows the display, the right lens is clear.">
+<path d="M0 330h70v-90h90v60h60V190h70v110h90v-60h110v90h120V210h60v-60h40v60h50v120h110v-80h80v80h130v-130h80v130h90v-70h110v70h80v-110h90v110h70v270H0z" fill="#a5d2dc"/>
+{house(-40,300,"#f4b3a6","#fff5e6","#2f7d5b",170,"step")}{house(260,300,"#f3c64b","#fffaf0","#2f9fb0",130,"curve")}{house(560,300,"#a9dcc3","#fff5e6","#d8452f",176,"flat")}{house(860,420,"#fff3d9","#e9785c","#2f7d5b",138,"curve","Kedai Kopi Pagi","Buka 7 pagi - 3 petang. Ahad tutup")}{house(1280,360,"#9cc6e6","#fff5e6","#f3c64b",172,"tile")}
+<path d="M0 {GROUND}h1600v110H0z" fill="#4a5f62"/><path d="M0 {GROUND}h1600v20H0z" fill="#d9dfd8"/>{pot(238)}{pot(560,.9)}{pot(848,1.05)}{pot(1284)}{pot(1560,1.1)}{bike}
+<path d="M0 88q400 70 800 14t800 22M0 112q420 60 800 10t800 26" fill="none" stroke="{INK}" stroke-width="3" opacity=".55"/>
+{corners(868,378,404,80,"h-read")}{corners(1070,462,204,140,"h-keep")}
+<rect x="{LX}" y="{LY}" width="{LW}" height="{LH}" rx="{R}" fill="#000" fill-opacity=".86"/><path d="M{RX+150} {LY+40}h120l-190 250q-36-30-36-90v-20q0-110 106-140z" fill="#fff" opacity=".13"/>
+<g fill="none" stroke="{INK}" stroke-width="30" stroke-linecap="round"><rect x="{LX}" y="{LY}" width="{LW}" height="{LH}" rx="{R}"/><rect x="{RX}" y="{LY}" width="{LW}" height="{LH}" rx="{R}"/><path d="M{LX+LW} 236q44-40 88 0"/><path d="M{LX} 216Q90 176-40 176M{RX+LW} 216q86-40 216-40" stroke-width="38"/></g></svg>'''
+TOPS=['<svg viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true"><path d="M0 64V40h96V22h40V2h128v20h40v18h96v24z" fill="currentColor"/></svg>','<svg viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true"><path d="M0 64V44q70 0 100-22T200 2t100 20 100 22v20z" fill="currentColor"/></svg>','<svg viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true"><path d="M0 64V30h20V16h40v14h40V16h40v14h40V16h40v14h40V16h40v14h40V16h40v14h20v34z" fill="currentColor"/></svg>']
+BAR='<div class="bar"><i></i>16:30</div>'
+def you(t): return f'<div class="you">You: {t}</div>'
+def who(t): return f'<div class="who">{t}</div>'
+def shop(i,wall,name,pane,text): return f'<article class="shop" style="--wall:{wall}">{TOPS[i%3]}<div class="front"><h3>{name}</h3><div class="pane hud">{BAR}{pane}</div><p>{text}</p></div></article>'
+SHOPS1=shop(1,"#f3c64b","Ask about what you see",you("what is this plant?")+who("Claude")+"<b>Peace lily</b>It likes shade and a little water each week. Keep it away from cats.","Look at a plant, a menu or a machine and ask. Claude sees what you see, shows a short answer and reads it out. Then just keep talking.")+shop(0,"#f4b3a6","Read and translate signs",you("translate that notice")+who("Claude")+"<b>Platform 2 is closed</b>The notice is in Malay. Use platform 4 until Sunday.","Small print, foreign signs and long notices become a headline you can take in at a glance. Ask for the rest when you want it.")+shop(2,"#a9dcc3","Find your way on foot",'<div class="arrow" style="margin-top:1.2em"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M22 86V46h56M56 22l24 24-24 24"/></svg><div><b>30 m</b>Turn right<br>onto Jalan Sultan</div></div>',"Name a place and Google Maps guides you from behind the display. The next turn sits in the middle of your view and grows as you get close. The distance shows when Maps provides it.")
+SHOPS2=shop(0,"#9cc6e6","Remember where you left it",you("where did I park?")+who("Claude")+"<b>Level 3, bay 42</b>You saved it this morning at 9:12.","Say Glass, remember this, and the picture, your words and the time are saved. Days later, ask in your own words and the picture comes back.")+shop(2,"#fbe3ae","Keep your list in sight",you("show my list")+who("To-do")+'<b>2 to do</b><ol><li data-n="1">Collect the parcel</li><li class="done" data-n="&#10003;">Batteries</li><li data-n="3">Milk</li></ol>',"Add things as you think of them and tick them off in the shop, with both hands on the trolley. Say undo if you change your mind.")+shop(1,"#f0977f","Hear about it in time",who("Reminder")+"<b>Call Mum</b>Now, 17:00<br><br>Say Done, or Remind me in 10 minutes.","Say it the way you would to a person: dentist on Tuesday at 3. The calendar lives on the device, works offline and checks the time with you before it saves.")
+s=open("web/home.html").read()
+V=re.search(r'versionName="([^"]+)"',open("android/AndroidManifest.xml").read())[1]
+for k,v in {"SCENE":SCENE,"SHOPS1":SHOPS1,"SHOPS2":SHOPS2,"LOGO":LOGO,"DOWN":DOWN,"__V__":V,"__SIZE__":str(round(os.path.getsize("site/glasses-hud.apk")/1000))}.items(): s=s.replace(k,v)
+open("site/index.html","w").write(s); print("product page for version",V)

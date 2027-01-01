@@ -1,5 +1,5 @@
 // The page comes from the network first, so updates show at once.
-const C="hud-v4",SHELL=["./","manifest.webmanifest","icon-192.png"];
+const C="hud-v5",SHELL=["app.html","manifest.webmanifest","icon-192.png"];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)))});
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{

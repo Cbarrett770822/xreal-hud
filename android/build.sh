@@ -12,7 +12,7 @@ cp ../site/icon-192.png native.js build/assets/web/
 python3 - <<'P'
 import re
 V=re.search(r'versionName="([^"]+)"',open("AndroidManifest.xml").read())[1]
-s=open("../site/index.html").read()
+s=open("../site/app.html").read()
 s=s.replace("<head>",'<head><script src="native.js"></script>',1).replace('<link rel="manifest" href="manifest.webmanifest">','')
 s,n=re.subn(r" To open this like an app[^<]*","",s); assert n==1
 s,n=re.subn(r"<p>On an XREAL Beam Pro.*?</p>\n","",s); assert n==1
